@@ -1,0 +1,12 @@
+.DS_Store
+xcuserdata/
+DerivedData/
+build/
+*.xcresult
+
+# Your Supabase project details
+Config/Secrets.xcconfig
+
+supabase/.branches
+supabase/.temp
+.env

@@ -1,0 +1,5 @@
+// Empty values are fine: the app then runs on local storage only.
+SUPABASE_URL =
+SUPABASE_PUBLISHABLE_KEY =
+
+#include? "Secrets.xcconfig"

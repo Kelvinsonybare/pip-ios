@@ -1,0 +1,313 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+		504950000000000000000016 /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = 504950000000000000000015 /* Supabase */; };
+		504950000000000000000013 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504950000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 50495000000000000000000A;
+			remoteInfo = Pip;
+		};
+		504950000000000000000012 = {
+			isa = PBXTargetDependency;
+			target = 50495000000000000000000A /* Pip */;
+			targetProxy = 504950000000000000000013;
+		};
+		504950000000000000000004 /* Pip.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Pip.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		504950000000000000000005 /* PipTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PipTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		504950000000000000000009 /* App.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = App.xcconfig; sourceTree = "<group>"; };
+		504950000000000000000006 /* Pip */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Pip; sourceTree = "<group>"; };
+		504950000000000000000007 /* PipTests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = PipTests; sourceTree = "<group>"; };
+		504950000000000000000008 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				504950000000000000000009 /* App.xcconfig */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		504950000000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				504950000000000000000004 /* Pip.app */,
+				504950000000000000000005 /* PipTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		504950000000000000000002 = {
+			isa = PBXGroup;
+			children = (
+				504950000000000000000006 /* Pip */,
+				504950000000000000000007 /* PipTests */,
+				504950000000000000000008 /* Config */,
+				504950000000000000000003 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		50495000000000000000000C = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		50495000000000000000000D = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				504950000000000000000016 /* Supabase in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		50495000000000000000000E = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		50495000000000000000000F = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		504950000000000000000010 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		504950000000000000000011 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		50495000000000000000000A /* Pip */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 50495000000000000000001E;
+			buildPhases = (
+				50495000000000000000000C,
+				50495000000000000000000D,
+				50495000000000000000000E,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				504950000000000000000006 /* Pip */,
+			);
+			name = Pip;
+			packageProductDependencies = (
+				504950000000000000000015 /* Supabase */,
+			);
+			productName = Pip;
+			productReference = 504950000000000000000004;
+			productType = "com.apple.product-type.application";
+		};
+		50495000000000000000000B /* PipTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 50495000000000000000001F;
+			buildPhases = (
+				50495000000000000000000F,
+				504950000000000000000010,
+				504950000000000000000011,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				504950000000000000000012,
+			);
+			fileSystemSynchronizedGroups = (
+				504950000000000000000007 /* PipTests */,
+			);
+			name = PipTests;
+			packageProductDependencies = (
+			);
+			productName = PipTests;
+			productReference = 504950000000000000000005;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		504950000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				TargetAttributes = {
+					50495000000000000000000B = {
+						TestTargetID = 50495000000000000000000A;
+					};
+				};
+			};
+			buildConfigurationList = 504950000000000000000017;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 504950000000000000000002;
+			packageReferences = (
+				504950000000000000000014 /* supabase-swift */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 504950000000000000000003 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				50495000000000000000000A /* Pip */,
+				50495000000000000000000B /* PipTests */,
+			);
+		};
+		504950000000000000000014 /* supabase-swift */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/supabase/supabase-swift";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.30.0;
+			};
+		};
+		504950000000000000000015 /* Supabase */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 504950000000000000000014 /* supabase-swift */;
+			productName = Supabase;
+		};
+		50495000000000000000001C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 504950000000000000000009 /* App.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		50495000000000000000001D /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 504950000000000000000009 /* App.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		504950000000000000000018 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Pip;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.kelvinsonybare.pip;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		504950000000000000000019 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Pip;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.kelvinsonybare.pip;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		50495000000000000000001A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.kelvinsonybare.pip.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Pip.app/Pip";
+			};
+			name = Debug;
+		};
+		50495000000000000000001B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.kelvinsonybare.pip.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Pip.app/Pip";
+			};
+			name = Release;
+		};
+		504950000000000000000017 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				50495000000000000000001C /* Debug */,
+				50495000000000000000001D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		50495000000000000000001E = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				504950000000000000000018 /* Debug */,
+				504950000000000000000019 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		50495000000000000000001F = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				50495000000000000000001A /* Debug */,
+				50495000000000000000001B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+	};
+	rootObject = 504950000000000000000001 /* Project object */;
+}

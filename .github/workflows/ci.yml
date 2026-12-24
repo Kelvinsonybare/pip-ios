@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build and test
+        run: |
+          set -o pipefail
+          device=$(xcrun simctl list devices available --json |
+            jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          xcodebuild test -project Pip.xcodeproj -scheme Pip \
+            -destination "platform=iOS Simulator,id=$device" \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO |
+            grep -vE '^    ( |cd |builtin|/Applications|export)'
+      - name: Screenshot
+        run: |
+          device=$(xcrun simctl list devices booted --json | jq -r '[.devices[][]][0].udid // empty')
+          if [ -z "$device" ]; then
+            device=$(xcrun simctl list devices available --json |
+              jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+            xcrun simctl boot "$device"
+          fi
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" build/Build/Products/Debug-iphonesimulator/Pip.app
+          xcrun simctl launch "$device" com.kelvinsonybare.pip
+          sleep 5
+          xcrun simctl io "$device" screenshot launch.png
+          cat Pip.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+      - uses: actions/upload-artifact@v4
+        with:
+          name: launch-screenshot
+          path: launch.png
+
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - run: supabase db start
+      - run: supabase test db
+      - run: supabase db lint --level warning --fail-on warning
