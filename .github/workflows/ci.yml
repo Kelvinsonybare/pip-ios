@@ -35,24 +35,6 @@ jobs:
               case "$file" in *.png) cp "raw/$file" "screenshots/${name%%_*}.png" ;; esac
             done
           ls screenshots
-      - name: Temporary previews
-        if: ${{ !cancelled() }}
-        run: |
-          for f in screenshots/*.png; do
-            sips -Z 1000 -s format jpeg -s formatOptions 70 "$f" --out p.jpg >/dev/null
-            echo "@@$(basename "$f" .png)"; base64 -b 4000 -i p.jpg; echo "@@end"
-          done
-          device=$(xcrun simctl list devices available --json |
-            jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
-          xcrun simctl bootstatus "$device" -b >/dev/null
-          xcrun simctl io "$device" recordVideo --codec h264 --force v.mov & rec=$!
-          for t in testFirstRun testFillingUp; do
-            xcodebuild test-without-building -project Pip.xcodeproj -scheme Pip -destination "id=$device" \
-              -derivedDataPath build -only-testing PipUITests/PipUITests/$t >/dev/null 2>&1 || true
-          done
-          kill -INT $rec; wait $rec || true
-          avconvert --preset Preset1280x720 --source v.mov --output v.mp4 --replace >/dev/null; ls -la v.*
-          echo "@@video"; base64 -b 4000 -i v.mp4; echo "@@end"
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
