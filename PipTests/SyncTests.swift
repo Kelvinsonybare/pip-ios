@@ -23,13 +23,19 @@ private struct Phone {
     func signIn(_ email: String = "pip@example.com") async throws {
         try await accounts.signIn(email: email, code: DemoBackend.code)
         try await accounts.fetchHabits()
+        try await settle()
+    }
+
+    func sync() async throws {
+        try await accounts.syncer.sync()
+        try await settle()
     }
 
     func values(on day: LocalDay) throws -> [Int] {
         try habits.entries(from: day, through: day).map(\.value).sorted()
     }
 
-    /// Lets the syncing that a change set off come to its end.
+    /// Lets the syncing that earlier changes set off come to its end.
     func settle() async throws {
         repeat { try await Task.sleep(for: .milliseconds(50)) } while accounts.syncer.status == .syncing
     }
@@ -78,7 +84,7 @@ struct SyncTests {
         #expect(try backend.stored().completions.isEmpty)
 
         backend.isOnline = true
-        try await phone.accounts.syncer.sync()
+        try await phone.sync()
         #expect(phone.accounts.syncer.status == .saved)
         #expect(try backend.stored().completions.map(\.entry.value) == [3])
     }
@@ -106,9 +112,9 @@ struct SyncTests {
         try await first.settle()
         try await second.settle()
         backend.isOnline = true
-        try await first.accounts.syncer.sync()
-        try await second.accounts.syncer.sync()
-        try await first.accounts.syncer.sync()
+        try await first.sync()
+        try await second.sync()
+        try await first.sync()
         #expect(try first.values(on: monday) == [5])
         #expect(try second.values(on: monday) == [5])
     }
@@ -123,7 +129,7 @@ struct SyncTests {
         habit.name = "Read more"
         try phone.habits.update(habit)
         try phone.habits.log(habitID: habit.id, on: monday, value: 1)
-        try await phone.accounts.syncer.sync()
+        try await phone.sync()
         #expect(try phone.habits.habits().isEmpty)
         #expect(try phone.values(on: monday).isEmpty)
         #expect(try backend.stored().habits.isEmpty)
@@ -142,7 +148,7 @@ struct SyncTests {
             backend.whileFetching = nil
             try! phone.habits.log(habitID: habit.id, on: monday, value: 2)
         }
-        try await phone.accounts.syncer.sync()
+        try await phone.sync()
         #expect(try phone.values(on: monday) == [2])
         try await phone.settle()
         #expect(try backend.stored().completions.map(\.entry.value) == [2])
@@ -164,7 +170,7 @@ struct SyncTests {
         #expect(try phone.values(on: monday) == [1, 1])
 
         backend.refused = []
-        try await phone.accounts.syncer.sync()
+        try await phone.sync()
         #expect(phone.accounts.syncer.status == .saved)
     }
 
@@ -287,14 +293,19 @@ struct SupabaseFormatTests {
 
     @Test func sendsWhatSupabaseAccepts() throws {
         let data = try data
-        func json(_ rows: [some Encodable]) throws -> NSArray {
-            try #require(try JSONSerialization.jsonObject(with: SyncJSON.encoder.encode(rows)) as? NSArray)
+        // As text, so that a failure shows what is different.
+        func text(_ json: Any?) throws -> String {
+            String(decoding: try JSONSerialization.data(
+                withJSONObject: try #require(json), options: [.sortedKeys, .prettyPrinted]), as: UTF8.self)
         }
-        let sent = try #require(fixture["sent"] as? [String: NSArray])
-        #expect(try json(data.habits) == sent["habits"])
+        func text(rows: [some Encodable]) throws -> String {
+            try text(JSONSerialization.jsonObject(with: SyncJSON.encoder.encode(rows)))
+        }
+        let sent = try #require(fixture["sent"] as? [String: Any])
+        #expect(try text(rows: data.habits) == text(sent["habits"]))
         // Also proves that the id is worked out the same way everywhere.
-        #expect(try json(data.completions) == sent["completions"])
-        #expect(try json(data.starts) == sent["starts"])
+        #expect(try text(rows: data.completions) == text(sent["completions"]))
+        #expect(try text(rows: data.starts) == text(sent["starts"]))
     }
 
     @Test func tellsARefusedChangeFromATroubledServer() {

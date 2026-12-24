@@ -2,7 +2,7 @@
   "sent": {
     "habits": [
       {
-        "id": "a1000000-0000-4000-8000-000000000000",
+        "id": "A1000000-0000-4000-8000-000000000000",
         "name": "Read",
         "description": null,
         "category": "Learning",
@@ -15,10 +15,10 @@
         "reminder_time": "08:30",
         "start_date": "2026-01-05",
         "is_active": true,
-        "created_at": "2026-01-05T07:30:00.250+00:00"
+        "created_at": "2026-01-05T07:30:00.250Z"
       },
       {
-        "id": "a2000000-0000-4000-8000-000000000000",
+        "id": "A2000000-0000-4000-8000-000000000000",
         "name": "Stretch",
         "description": "One minute is enough",
         "category": "Fitness",
@@ -31,24 +31,24 @@
         "reminder_time": null,
         "start_date": "2026-01-05",
         "is_active": false,
-        "created_at": "2026-01-05T07:30:00.251+00:00"
+        "created_at": "2026-01-05T07:30:00.251Z"
       }
     ],
     "completions": [
       {
-        "id": "e2dc5ab6-ec6a-545b-8ce0-191a68a50aae",
-        "habit_id": "a1000000-0000-4000-8000-000000000000",
+        "id": "E2DC5AB6-EC6A-545B-8CE0-191A68A50AAE",
+        "habit_id": "A1000000-0000-4000-8000-000000000000",
         "scheduled_date": "2026-01-05",
         "value": 4,
-        "completed_at": "2026-01-05T20:15:00.000+00:00"
+        "completed_at": "2026-01-05T20:15:00.000Z"
       }
     ],
     "starts": [
       {
-        "id": "b1000000-0000-4000-8000-000000000000",
-        "habit_id": "a1000000-0000-4000-8000-000000000000",
+        "id": "B1000000-0000-4000-8000-000000000000",
+        "habit_id": "A1000000-0000-4000-8000-000000000000",
         "start_type": "two_minute",
-        "started_at": "2026-01-05T20:10:00.500+00:00",
+        "started_at": "2026-01-05T20:10:00.500Z",
         "duration_seconds": 120,
         "completed_start_action": true
       }

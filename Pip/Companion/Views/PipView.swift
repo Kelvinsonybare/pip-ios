@@ -100,7 +100,8 @@ struct PipPose {
         case .calm:
             (rightArm, rightWave, mouth) = (0, 2, 0.25)
         case .curious:
-            (rightArm, rightWave, mouth, tilt, brows) = (0, 2, 0.35, -5, 0.6)
+            // Lower than resting, because leaning over lifts this arm above the panel.
+            (rightArm, rightWave, mouth, tilt, brows) = (-0.2, 2, 0.35, -5, 0.6)
             gaze = CGSize(width: 0.2, height: -0.8)
         case .happy:
             (leftArm, leftWave, rightWave, pace, mouth, cheeks, brows) = (1, 9, 9, 9, 0.9, 0.35, 0.5)
