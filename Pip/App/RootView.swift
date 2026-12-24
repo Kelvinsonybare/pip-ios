@@ -258,8 +258,10 @@ struct RootView: View {
             // As large as the gap allows, looking over the panel's edge.
             let room = gap.height > 0 ? gap : CGRect(x: 0, y: size.height * 0.18, width: size.width, height: size.height * 0.3)
             let fitted = (room.height - 6) / (PipArt.top - PipArt.waist) * PipArt.width
+            // Comes closer to keep somebody company.
+            let widest = size.width * (stage == .start ? 1.15 : 0.9)
             return Placement(
-                width: min(fitted, size.width * 0.9), putting: PipArt.waist, at: room.maxY, x: middle)
+                width: min(fitted, widest), putting: PipArt.waist, at: room.maxY, x: middle)
         case .pool:
             let width = size.width * 0.82
             let progress = model.focus.map(model.progress) ?? 0
