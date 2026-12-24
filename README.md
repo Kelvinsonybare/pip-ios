@@ -41,6 +41,9 @@ supabase test db    # schema and row-level security tests
 python3 supabase/tests/api_test.py    # sign in, sync and delete an account through the API
 ```
 
+If the email has a link instead of a code, run `docker restart supabase_auth_pip`: it started before its template
+was available.
+
 `supabase/tests/sync.json` holds the rows that both the API test and the app's tests use, so the two cannot
 drift apart.
 
