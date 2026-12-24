@@ -34,7 +34,26 @@ extension HabitGoal {
     var summary: String {
         switch self {
         case .once: "Once"
-        case .amount(let target, let unit): "\(target.formatted()) \(unit)"
+        case .amount(let target, let unit): "\(target.formatted()) \(target == 1 ? Self.singular(unit) : unit)"
+        }
+    }
+
+    /// "2 of 6 Glasses"
+    func progress(_ value: Int) -> String {
+        switch self {
+        case .once: value > 0 ? "Done" : "Not done yet"
+        case .amount: "\(value.formatted()) of \(summary)"
+        }
+    }
+
+    private static func singular(_ unit: String) -> String {
+        switch unit {
+        case "Minutes": "Minute"
+        case "Times": "Time"
+        case "Pages": "Page"
+        case "Glasses": "Glass"
+        case "Steps": "Step"
+        default: unit
         }
     }
 }

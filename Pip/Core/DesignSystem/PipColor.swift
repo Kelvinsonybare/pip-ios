@@ -67,8 +67,8 @@ enum HabitTheme: CaseIterable, Sendable {
         case .water: PipColorToken(light: 0x3478BE, dark: 0x7DB7F0)
         case .slate: PipColorToken(light: 0x272E45, dark: 0xD5DBEC)
         case .violet: PipColorToken(light: 0x7459CC, dark: 0xB4A0F5)
-        case .green: PipColorToken(light: 0x3D855A, dark: 0x86D3A2)
-        case .peach: PipColorToken(light: 0xB9622B, dark: 0xF2AC7C)
+        case .green: PipColorToken(light: 0x3A8156, dark: 0x86D3A2)
+        case .peach: PipColorToken(light: 0xB25D28, dark: 0xF2AC7C)
         }
     }
 

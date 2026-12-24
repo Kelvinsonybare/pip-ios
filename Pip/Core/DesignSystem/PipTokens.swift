@@ -19,6 +19,7 @@ enum PipTypography {
     static let body = regular(16, .body)
     static let bubble = medium(15, .subheadline)
     static let caption = regular(13, .caption)
+    static let captionButton = medium(13, .caption)
     static let chart = bold(12, .caption)
 
     private static func regular(_ size: CGFloat, _ style: Font.TextStyle) -> Font {

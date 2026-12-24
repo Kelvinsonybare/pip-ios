@@ -6,6 +6,7 @@ struct PoolView<Figure: View>: View {
     let model: DayModel
     let size: CGSize
     let close: () -> Void
+    let edit: () -> Void
     /// Pip exactly as they stand behind the water, to be drawn again beneath
     /// the surface.
     @ViewBuilder let pip: Figure
@@ -15,6 +16,7 @@ struct PoolView<Figure: View>: View {
     @State private var splash = 0.0
 
     private var value: Int { model.value(habit) }
+    private var isOnce: Bool { habit.goal == .once }
     private var theme: HabitTheme { HabitTheme(category: habit.category) }
 
     var body: some View {
@@ -74,7 +76,7 @@ struct PoolView<Figure: View>: View {
         .animation(PipMotion.travel(reduceMotion: reduceMotion), value: value)
         .accessibilityElement()
         .accessibilityLabel(habit.name)
-        .accessibilityValue("\(value.formatted()) of \(habit.goal.summary)")
+        .accessibilityValue(habit.goal.progress(value))
         .accessibilityAdjustableAction { direction in
             switch direction {
             case .increment: model.addStep(to: habit)
@@ -94,11 +96,13 @@ struct PoolView<Figure: View>: View {
                     RoundButton(symbol: "arrow.uturn.backward", label: "Undo") { model.removeStep(from: habit) }
                         .transition(.scale.combined(with: .opacity))
                 }
+                RoundButton(symbol: "pencil", label: "Change habit", action: edit)
+                    .padding(.leading, PipSpacing.xSmall)
             }
             .animation(PipMotion.reaction(reduceMotion: reduceMotion), value: value > 0)
 
             Group {
-                Text(value.formatted())
+                Text(isOnce ? (value > 0 ? "Done" : "Ready?") : value.formatted())
                     .font(PipTypography.hero)
                     .foregroundStyle(PipColor.ink)
                     .contentTransition(.numericText(value: Double(value)))
@@ -107,11 +111,11 @@ struct PoolView<Figure: View>: View {
                     .minimumScaleFactor(0.5)
                     .padding(.top, PipSpacing.small)
                     .padding(.bottom, -14)
-                Text("of \(habit.goal.summary)")
+                Text(isOnce ? habit.name : "of \(habit.goal.summary)")
                     .font(PipTypography.body)
                     .foregroundStyle(PipColor.inkSoft)
                 Spacer()
-                Text(value == 0 ? "Tap to add \(habit.goal.step.formatted())" : " ")
+                Text(value > 0 ? " " : isOnce ? "Tap when it's done" : "Tap to add \(habit.goal.step.formatted())")
                     .font(PipTypography.bubble)
                     .foregroundStyle(PipColor.ink)
                     .frame(maxWidth: .infinity)

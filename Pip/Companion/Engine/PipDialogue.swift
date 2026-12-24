@@ -1,9 +1,13 @@
 /// What Pip says. Short enough for the bubble, never about what was missed.
 enum PipDialogue {
     static let undone = "No problem"
+    static let met = "Ooh, a new one"
+    static let dayOff = "Just us today"
+    static let motto = "A little is still a lot"
 
     static func invitation(_ habit: Habit) -> String {
-        switch HabitTheme(category: habit.category) {
+        guard habit.isSuggested else { return pick(["Shall we?", "Just a little?", "Got a minute?"], for: habit) }
+        return switch HabitTheme(category: habit.category) {
         case .water: "I'm thirsty"
         case .slate: "Shall we?"
         case .violet: "Just one bit?"
@@ -13,7 +17,8 @@ enum PipDialogue {
     }
 
     static func progress(_ habit: Habit) -> String {
-        switch HabitTheme(category: habit.category) {
+        guard habit.isSuggested else { return pick(["Nice one", "Look at us go", "Ooh, go on"], for: habit) }
+        return switch HabitTheme(category: habit.category) {
         case .water: "Ahh, better"
         case .slate: "Look at us go"
         case .violet: "Ooh, go on"
@@ -23,7 +28,8 @@ enum PipDialogue {
     }
 
     static func done(_ habit: Habit) -> String {
-        switch HabitTheme(category: habit.category) {
+        guard habit.isSuggested else { return pick(["We did it!", "Clever us!"], for: habit) }
+        return switch HabitTheme(category: habit.category) {
         case .water: "All topped up!"
         case .slate: "We did it!"
         case .violet: "Clever us!"
@@ -36,4 +42,15 @@ enum PipDialogue {
         let lines = ["Hee, that tickles", "Hello, you", "Right here"]
         return lines[(count - 1) % lines.count]
     }
+
+    /// The same line for the same habit, every time.
+    private static func pick(_ lines: [String], for habit: Habit) -> String {
+        lines[habit.name.unicodeScalars.reduce(0) { $0 + Int($1.value) } % lines.count]
+    }
+}
+
+private extension Habit {
+    /// Only then does Pip know what it is about; somebody's own habit in the same
+    /// category may have nothing to do with being thirsty.
+    var isSuggested: Bool { HabitSuggestion.all.contains { $0.name == name && $0.category == category } }
 }

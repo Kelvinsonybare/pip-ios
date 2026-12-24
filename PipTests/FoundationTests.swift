@@ -91,6 +91,7 @@ struct ContrastTests {
             expect(PipPalette.ink, on: theme.softToken, atLeast: 4.5)
             expect(PipPalette.inkSoft, on: theme.softToken, atLeast: 4.5)
             expect(theme.strongToken, on: theme.softToken, atLeast: 3)
+            expect(PipPalette.background, on: theme.strongToken, atLeast: 4.5)
         }
         for surface in [PipPalette.background, PipPalette.track] {
             expect(PipPalette.ink, on: surface, atLeast: 4.5)

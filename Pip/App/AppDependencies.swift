@@ -10,15 +10,19 @@ final class AppDependencies {
     let habits: any HabitRepository
     /// `nil` when no Supabase project is configured; the app then stays local.
     let accounts: AccountModel?
+    let reminders: Reminders
 
     /// - Parameter backend: the account and its data, which are one service.
-    init(container: ModelContainer, backend: (any AccountService & SyncRemote)?) {
+    init(
+        container: ModelContainer, backend: (any AccountService & SyncRemote)?, reminderCenter: any ReminderCenter
+    ) {
         // One context for both, so that each sees what the other saved.
         let context = ModelContext(container)
         context.autosaveEnabled = false
         let events = AppEventBus()
         self.events = events
         habits = LocalHabitRepository(context: context, events: events)
+        reminders = Reminders(habits: habits, events: events, center: reminderCenter)
         accounts = backend.map { backend in
             let store = SyncStore(context: context)
             return AccountModel(
@@ -31,7 +35,7 @@ final class AppDependencies {
         let backend = try SupabaseConfiguration.fromBundle().map {
             SupabaseBackend(client: SupabaseClient(configuration: $0))
         }
-        return AppDependencies(container: try PipModelContainer.make(), backend: backend)
+        return AppDependencies(container: try PipModelContainer.make(), backend: backend, reminderCenter: SystemReminderCenter())
     }
 
     static func forLaunch() throws -> AppDependencies {
@@ -49,11 +53,13 @@ extension AppDependencies {
     /// The account that can be signed in to has a week of history, too.
     static func preview(withHistory: Bool) -> AppDependencies {
         let backend = DemoBackend()
-        let elsewhere = AppDependencies(container: try! PipModelContainer.make(.memory), backend: nil)
+        let elsewhere = AppDependencies(
+            container: try! PipModelContainer.make(.memory), backend: nil, reminderCenter: DemoReminderCenter())
         try! elsewhere.addHistory()
         try! backend.fill(from: elsewhere.habits)
 
-        let dependencies = AppDependencies(container: try! PipModelContainer.make(.memory), backend: backend)
+        let dependencies = AppDependencies(
+            container: try! PipModelContainer.make(.memory), backend: backend, reminderCenter: DemoReminderCenter())
         if withHistory { try! dependencies.addHistory() }
         return dependencies
     }
@@ -65,8 +71,9 @@ extension AppDependencies {
             [10, 4, 0, 10, 6, 10, 4], [5, 0, 5, 0, 0, 5, 0],
         ]
         for (index, values) in history.enumerated() {
-            let habit = HabitSuggestion.all[index].habit(
+            var habit = HabitSuggestion.all[index].habit(
                 startingOn: start, createdAt: .now.addingTimeInterval(Double(index)))
+            if habit.name == "Read" { habit.reminderTime = "20:30" }
             try habits.create(habit)
             for (offset, value) in values.enumerated() {
                 try habits.log(habitID: habit.id, on: start.adding(days: offset), value: value)

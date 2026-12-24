@@ -8,6 +8,8 @@ struct HomeView: View {
     let open: () -> Void
     /// `nil` when there are no accounts.
     let openAccount: (() -> Void)?
+    let openHabits: () -> Void
+    let addHabit: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -22,8 +24,10 @@ struct HomeView: View {
                 focus(habit)
                 WeekChart(week: model.week(of: habit), goal: habit.goal, theme: HabitTheme(category: habit.category), open: open)
                     .padding(.top, 18)
+                tilesHeading
                 tiles
-                    .padding(.top, 22)
+            } else {
+                dayOff
             }
         }
         .animation(PipMotion.reaction(reduceMotion: reduceMotion), value: model.focusID)
@@ -32,7 +36,7 @@ struct HomeView: View {
     }
 
     private func greet() {
-        guard let habit = model.focus else { return }
+        guard let habit = model.focus else { return companion.rest() }
         companion.look(at: habit, isDone: model.isDone(habit))
     }
 
@@ -43,17 +47,19 @@ struct HomeView: View {
                     .font(PipTypography.title)
                     .foregroundStyle(PipColor.ink)
                     .accessibilityAddTraits(.isHeader)
-                Text("A little is still a lot")
+                Text(PipDialogue.motto)
                     .font(PipTypography.body)
                     .foregroundStyle(PipColor.inkSoft)
             }
             Spacer()
-            Text("\(model.doneCount)/\(model.habits.count)")
-                .font(PipTypography.title)
-                .foregroundStyle(PipColor.ink)
-                .contentTransition(.numericText())
-                .animation(.snappy, value: model.doneCount)
-                .accessibilityLabel("\(model.doneCount) of \(model.habits.count) habits done today")
+            if !model.habits.isEmpty {
+                Text("\(model.doneCount)/\(model.habits.count)")
+                    .font(PipTypography.title)
+                    .foregroundStyle(PipColor.ink)
+                    .contentTransition(.numericText())
+                    .animation(.snappy, value: model.doneCount)
+                    .accessibilityLabel("\(model.doneCount) of \(model.habits.count) habits done today")
+            }
             if let openAccount {
                 RoundButton(symbol: "person.fill", label: "Your account", action: openAccount)
                     .padding(.leading, PipSpacing.small)
@@ -82,21 +88,27 @@ struct HomeView: View {
     }
 
     private func focus(_ habit: Habit) -> some View {
-        HStack(alignment: .center) {
+        let isOnce = habit.goal == .once
+        let isDone = model.isDone(habit)
+        // Something that is only done or not is ticked off, and can be unticked.
+        let isTicked = isOnce && isDone
+        return HStack(alignment: .center) {
             Button(action: open) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(habit.name)
                         .font(PipTypography.body)
                         .foregroundStyle(PipColor.inkSoft)
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(model.value(habit).formatted())
+                        Text(isOnce ? (isDone ? "Done" : "To do") : model.value(habit).formatted())
                             .font(PipTypography.value)
                             .foregroundStyle(PipColor.ink)
                             .contentTransition(.numericText())
                             .animation(.snappy, value: model.value(habit))
-                        Text("of \(habit.goal.summary)")
-                            .font(PipTypography.body)
-                            .foregroundStyle(PipColor.inkSoft)
+                        if !isOnce {
+                            Text("of \(habit.goal.summary)")
+                                .font(PipTypography.body)
+                                .foregroundStyle(PipColor.inkSoft)
+                        }
                     }
                 }
                 .contentShape(.rect)
@@ -106,30 +118,75 @@ struct HomeView: View {
             .accessibilityHint("Opens \(habit.name)")
             .accessibilityIdentifier("focus")
             Spacer()
-            Button { model.addStep(to: habit) } label: {
-                Image(systemName: "plus")
+            Button {
+                if isTicked { model.removeStep(from: habit) } else { model.addStep(to: habit) }
+            } label: {
+                let theme = HabitTheme(category: habit.category)
+                Image(systemName: isOnce ? "checkmark" : "plus")
                     .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(PipColor.onInk)
+                    .foregroundStyle(isTicked ? theme.strong : PipColor.onInk)
                     .frame(width: 58, height: 58)
-                    .background(PipColor.ink, in: Circle())
+                    .background(isTicked ? theme.soft : PipColor.ink, in: Circle())
             }
             .buttonStyle(.pressable)
             .sensoryFeedback(.impact(flexibility: .soft), trigger: model.value(habit))
-            .accessibilityLabel("Add \(habit.goal.step.formatted())")
+            .accessibilityLabel(
+                isTicked ? "Mark as not done" : isOnce ? "Mark as done" : "Add \(habit.goal.step.formatted())")
             .accessibilityIdentifier("add")
         }
     }
 
+    private var dayOff: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Nothing planned")
+                .font(PipTypography.title)
+                .foregroundStyle(PipColor.ink)
+            Text("Your habits come back on their own days.")
+                .font(PipTypography.body)
+                .foregroundStyle(PipColor.inkSoft)
+            CapsuleButton(title: "All habits", isProminent: false, action: openHabits)
+                .padding(.top, PipSpacing.medium)
+            QuietButton(title: "New habit", action: addHabit)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var tilesHeading: some View {
+        HStack {
+            if !model.others.isEmpty {
+                Text("Also today")
+                    .font(PipTypography.caption)
+                    .foregroundStyle(PipColor.inkSoft)
+            }
+            Spacer()
+            Button(action: openHabits) {
+                Text("All habits")
+                    .font(PipTypography.captionButton)
+                    .foregroundStyle(PipColor.ink)
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.pressable)
+        }
+        .padding(.top, PipSpacing.xSmall)
+    }
+
+    /// Today's other habits, and room for a new one.
     @ViewBuilder private var tiles: some View {
         let others = model.others
         if typeSize.isAccessibilitySize {
             VStack(spacing: 12) {
                 ForEach(others) { tile($0) }
+                newTile
             }
-        } else if others.count > 3 {
+        } else if others.count >= 3 {
             ScrollView(.horizontal) {
                 HStack(spacing: 12) {
-                    ForEach(others) { tile($0).containerRelativeFrame(.horizontal, count: 7, span: 2, spacing: 12) }
+                    Group {
+                        ForEach(others) { tile($0) }
+                        newTile
+                    }
+                    .containerRelativeFrame(.horizontal, count: 7, span: 2, spacing: 12)
                 }
             }
             .scrollIndicators(.hidden)
@@ -137,19 +194,40 @@ struct HomeView: View {
         } else {
             HStack(spacing: 12) {
                 ForEach(others) { tile($0) }
+                newTile
             }
         }
     }
 
     private func tile(_ habit: Habit) -> some View {
-        Button { model.select(habit) } label: {
+        Button { model.select(habit.id) } label: {
             HabitTile(
                 name: habit.name, goal: habit.goal, theme: HabitTheme(category: habit.category),
                 progress: model.progress(habit))
         }
         .buttonStyle(.pressable)
-        .accessibilityValue("\(model.value(habit).formatted()) done")
+        .accessibilityValue(habit.goal.progress(model.value(habit)))
         .accessibilityHint("Shows it above")
+    }
+
+    private var newTile: some View {
+        Button(action: addHabit) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("New")
+                    .font(PipTypography.headline)
+                Spacer(minLength: 14)
+                Image(systemName: "plus")
+                    .font(.system(size: 20, weight: .semibold))
+                    .frame(height: 24)
+            }
+            .foregroundStyle(PipColor.ink)
+            .padding(14)
+            .frame(maxWidth: .infinity, minHeight: 116, alignment: .leading)
+            .background(PipColor.track, in: .rect(cornerRadius: 26, style: .continuous))
+            .contentShape(.rect(cornerRadius: 26, style: .continuous))
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel("New habit")
     }
 }
 
@@ -178,7 +256,7 @@ private struct WeekChart: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel("Last 7 days")
         .accessibilityValue(week.filter { $0.value > 0 }
-            .map { "\($0.day.weekday.name): \($0.value.formatted())" }
+            .map { "\($0.day.weekday.name): \(goal.progress($0.value))" }
             .joined(separator: ", "))
         .accessibilityAction(.default, open)
         .accessibilityIdentifier("week")
@@ -194,7 +272,13 @@ private struct WeekChart: View {
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .fill(isToday ? PipColor.ink : theme.soft)
                         .overlay(alignment: .top) {
-                            Text(value.formatted(.number.notation(.compactName)))
+                            Group {
+                                if goal == .once {
+                                    Image(systemName: "checkmark")
+                                } else {
+                                    Text(value.formatted(.number.notation(.compactName)))
+                                }
+                            }
                                 .font(PipTypography.chart)
                                 .foregroundStyle(isToday ? PipColor.onInk : PipColor.ink)
                                 .minimumScaleFactor(0.6)
@@ -215,10 +299,4 @@ private struct WeekChart: View {
         .frame(maxWidth: .infinity)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
-}
-
-private extension Weekday {
-    /// In the user's language.
-    var name: String { Calendar.current.standaloneWeekdaySymbols[rawValue % 7] }
-    var initial: String { Calendar.current.veryShortStandaloneWeekdaySymbols[rawValue % 7] }
 }

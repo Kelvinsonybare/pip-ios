@@ -58,6 +58,18 @@ final class PipCompanion {
         line = isDone ? PipDialogue.done(habit) : PipDialogue.invitation(habit)
     }
 
+    /// Greets a habit that was just made.
+    func meet(_ habit: Habit) {
+        lookingAt = habit.id
+        show(.happy, PipDialogue.met, for: .seconds(1.8))
+    }
+
+    /// There is nothing to do today.
+    func rest() {
+        lookingAt = nil
+        line = PipDialogue.dayOff
+    }
+
     func tickle() {
         tickles += 1
         guard mood != .celebrating else { return }

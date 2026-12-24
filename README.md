@@ -2,8 +2,8 @@
 
 A companion-led habit app for iOS that makes it easier to start, continue and start again.
 
-**Status:** the main screens (welcome, choosing habits, today, filling one up), accounts and syncing.
-Creating your own habits and reminders are not built yet.
+**Status:** the main screens (welcome, choosing habits, today, filling one up), making and changing habits,
+reminders, accounts and syncing.
 
 ## Run it
 
@@ -67,6 +67,7 @@ License in `Pip/Resources/Fonts`.
 ```text
 View → HabitRepository → SwiftData: the change + a queued operation, in one save
                        → AppEventBus → PipCompanion
+                                     → Reminders → the phone's notifications
                                      → Syncer ⇄ Supabase
 ```
 
@@ -80,6 +81,9 @@ View → HabitRepository → SwiftData: the change + a queued operation, in one 
 - **One owner.** Habits made before signing in join the account. After that they belong to it: signing out clears
   the device, and nobody else can sign in over them.
 - **Events are published only after a successful save**, so Pip never celebrates something that was lost.
+- **Reminders are planned ahead on the phone**, up to 60 at a time, and planned again whenever a habit changes or the
+  app opens. That way they leave out what is already done and work without a connection. They end by themselves if
+  the app isn't opened for a long time.
 - **Starting and completing are separate** in the app, on the device and in the database.
 - **Days are `LocalDay`, not `Date`**, so a completion stays on its day when the user changes time zone.
 
@@ -88,7 +92,7 @@ View → HabitRepository → SwiftData: the change + a queued operation, in one 
 | `Pip/App` | Entry point and dependency setup |
 | `Pip/Features` | Screens |
 | `Pip/Companion` | Pip: reactions, lines and drawing |
-| `Pip/Core` | Design tokens, Supabase, local storage, event bus |
+| `Pip/Core` | Design tokens, Supabase, local storage, reminders, event bus |
 | `Pip/Data` | Models, repositories and syncing |
 | `PipTests`, `PipUITests` | App tests. The UI tests also take the screenshots CI attaches to each run |
 | `supabase` | Migrations, email template, and database and API tests |

@@ -100,6 +100,64 @@ final class PipUITests: XCTestCase {
         XCTAssert(app.buttons["Get started"].waitForExistence(timeout: patience))
     }
 
+    func testOwnHabit() {
+        launch("-pip-history")
+        XCTAssert(app.buttons["New habit"].waitForExistence(timeout: patience))
+        app.buttons["New habit"].tap()
+        XCTAssert(app.buttons["Add habit"].waitForExistence(timeout: patience))
+        XCTAssertFalse(app.buttons["Add habit"].isEnabled, "no name yet")
+        type("Stretch\n", into: "Name")
+        app.buttons["Fitness"].tap()
+        app.buttons["Minutes"].tap()
+        XCTAssert(app.staticTexts["target"].waitForExistence(timeout: patience))
+        app.buttons["Less"].tap()
+        XCTAssertEqual(app.staticTexts["target"].label, "9")
+        app.switches["Remind me"].switches.firstMatch.tap()
+        picture("21-new-habit")
+        app.buttons["Add habit"].tap()
+
+        XCTAssert(app.staticTexts["1 of 5 habits done today"].waitForExistence(timeout: patience))
+        picture("22-home-new")
+        app.buttons["focus"].tap()
+        XCTAssert(app.buttons["Change habit"].waitForExistence(timeout: patience))
+        app.buttons["Change habit"].tap()
+        XCTAssert(app.buttons["Pause"].waitForExistence(timeout: patience))
+        XCTAssertEqual(app.textFields["Name"].value as? String, "Stretch")
+        picture("23-change-habit")
+        app.buttons["Pause"].tap()
+
+        XCTAssert(app.staticTexts["1 of 4 habits done today"].waitForExistence(timeout: patience))
+        app.buttons["All habits"].tap()
+        let paused = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Stretch'")).firstMatch
+        XCTAssert(paused.waitForExistence(timeout: patience))
+        picture("24-habits")
+        paused.tap()
+        XCTAssert(app.buttons["Delete"].waitForExistence(timeout: patience))
+        app.buttons["Delete"].tap()
+        XCTAssert(app.alerts.buttons["Delete"].waitForExistence(timeout: patience))
+        app.alerts.buttons["Delete"].tap()
+        XCTAssert(paused.waitForNonExistence(timeout: patience))
+    }
+
+    func testFirstHabitIsTheirOwn() {
+        launch("-pip-new")
+        XCTAssert(app.buttons["Get started"].waitForExistence(timeout: patience))
+        app.buttons["Get started"].tap()
+        XCTAssert(app.buttons["Make your own"].waitForExistence(timeout: patience))
+        app.buttons["Make your own"].tap()
+        type("Vitamins\n", into: "Name")
+        app.buttons["Add habit"].tap()
+        XCTAssert(app.buttons["Not now"].waitForExistence(timeout: patience))
+        app.buttons["Not now"].tap()
+
+        XCTAssert(app.staticTexts["0 of 1 habits done today"].waitForExistence(timeout: patience))
+        app.buttons["add"].tap()
+        XCTAssert(app.staticTexts["1 of 1 habits done today"].waitForExistence(timeout: patience))
+        picture("25-once-done")
+        app.buttons["add"].tap()
+        XCTAssert(app.staticTexts["0 of 1 habits done today"].waitForExistence(timeout: patience), "unticked")
+    }
+
     func testDarkMode() {
         app.launchArguments.append("-pip-dark")
         launch("-pip-history")
@@ -112,6 +170,14 @@ final class PipUITests: XCTestCase {
         app.buttons["Your account"].tap()
         XCTAssert(app.buttons["Not now"].waitForExistence(timeout: patience))
         picture("19-dark-sign-in")
+        app.buttons["Not now"].tap()
+        XCTAssert(app.buttons["All habits"].waitForExistence(timeout: patience))
+        app.buttons["All habits"].tap()
+        let read = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Read'")).firstMatch
+        XCTAssert(read.waitForExistence(timeout: patience))
+        read.tap()
+        XCTAssert(app.buttons["Pause"].waitForExistence(timeout: patience))
+        picture("26-dark-change-habit")
     }
 
     func testLargestText() {
@@ -124,6 +190,15 @@ final class PipUITests: XCTestCase {
         app.buttons["Your account"].tap()
         XCTAssert(app.buttons["Not now"].waitForExistence(timeout: patience))
         picture("20-large-sign-in")
+        app.buttons["Not now"].tap()
+        XCTAssert(app.buttons["focus"].waitForExistence(timeout: patience))
+        app.buttons["focus"].tap()
+        XCTAssert(app.buttons["Change habit"].waitForExistence(timeout: patience))
+        app.buttons["Change habit"].tap()
+        XCTAssert(app.textFields["Name"].waitForExistence(timeout: patience))
+        picture("27-large-change-habit")
+        app.swipeUp()
+        picture("28-large-change-habit-end")
     }
 
     private func launch(_ argument: String) {

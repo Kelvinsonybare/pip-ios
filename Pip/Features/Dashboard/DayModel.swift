@@ -12,6 +12,9 @@ struct DayValue: Identifiable {
 @Observable
 final class DayModel {
     private(set) var today: LocalDay
+    /// Every habit, also the ones that are paused or not for today.
+    private(set) var all: [Habit] = []
+    /// Today's.
     private(set) var habits: [Habit] = []
     private(set) var focusID: UUID?
     var saveFailed = false
@@ -54,7 +57,8 @@ final class DayModel {
 
     func load() {
         attempt {
-            habits = try repository.habits().filter { $0.isScheduled(on: today) }
+            all = try repository.habits()
+            habits = all.filter { $0.isScheduled(on: today) }
             values = [:]
             for entry in try repository.entries(from: today.adding(days: -6), through: today) {
                 values[entry.habitID, default: [:]][entry.day] = entry.value
@@ -81,7 +85,33 @@ final class DayModel {
         load()
     }
 
-    func select(_ habit: Habit) { focusID = habit.id }
+    /// Adds or changes a habit, and shows it if it is for today.
+    /// - Returns: whether it was saved.
+    func save(_ habit: Habit) -> Bool {
+        let isSaved = attempt {
+            if all.contains(where: { $0.id == habit.id }) {
+                try repository.update(habit)
+            } else {
+                try repository.create(habit)
+            }
+        }
+        if isSaved {
+            load()
+            select(habit.id)
+        }
+        return isSaved
+    }
+
+    func delete(_ habit: Habit) -> Bool {
+        let isDeleted = attempt { try repository.delete(habitID: habit.id) }
+        load()
+        return isDeleted
+    }
+
+    /// Does nothing if the habit is not for today.
+    func select(_ id: UUID) {
+        if habits.contains(where: { $0.id == id }) { focusID = id }
+    }
 
     func addStep(to habit: Habit) { change(habit, by: habit.goal.step) }
     func removeStep(from habit: Habit) { change(habit, by: -habit.goal.step) }
@@ -95,7 +125,14 @@ final class DayModel {
         }
     }
 
-    private func attempt(_ work: () throws -> Void) {
-        do { try work() } catch { saveFailed = true }
+    @discardableResult
+    private func attempt(_ work: () throws -> Void) -> Bool {
+        do {
+            try work()
+            return true
+        } catch {
+            saveFailed = true
+            return false
+        }
     }
 }

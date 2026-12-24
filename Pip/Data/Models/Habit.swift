@@ -48,12 +48,8 @@ struct Habit: Identifiable, Equatable, Sendable {
             && !category.isEmpty && self.category.unicodeScalars.count <= 40
             && (1...64).contains(icon.unicodeScalars.count)
             && (details?.unicodeScalars.count ?? 0) <= 500
-            && (reminderTime.map(Self.isTime) ?? true)
+            && (reminderTime.map { TimeOfDay($0) != nil } ?? true)
             && goal.isValid && frequency.isValid
-    }
-
-    private static func isTime(_ string: String) -> Bool {
-        string.wholeMatch(of: /([01][0-9]|2[0-3]):[0-5][0-9]/) != nil
     }
 }
 

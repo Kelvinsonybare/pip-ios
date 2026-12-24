@@ -3,10 +3,11 @@ import SwiftUI
 struct ChooseHabitsView: View {
     /// Where Pip can stand.
     let gapChanged: (CGRect) -> Void
-    let done: ([HabitSuggestion]) -> Void
+    @Binding var chosen: [HabitSuggestion]
+    let makeOwn: () -> Void
+    let done: () -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var chosen: [HabitSuggestion] = []
 
     var body: some View {
         PageLayout {
@@ -36,9 +37,11 @@ struct ChooseHabitsView: View {
             .animation(.easeInOut(duration: 0.35), value: chosen)
             .sensoryFeedback(.selection, trigger: chosen)
 
-            CapsuleButton(title: "Let's go") { done(chosen) }
-            .disabled(chosen.isEmpty)
-            .padding(.top, PipSpacing.page)
+            CapsuleButton(title: "Let's go", action: done)
+                .disabled(chosen.isEmpty)
+                .padding(.top, PipSpacing.page)
+            QuietButton(title: "Make your own", action: makeOwn)
+                .padding(.top, PipSpacing.xSmall)
         }
     }
 }

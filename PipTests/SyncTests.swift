@@ -13,7 +13,7 @@ private struct Phone {
 
     init(_ backend: DemoBackend) throws {
         container = try PipModelContainer.make(.memory)
-        app = AppDependencies(container: container, backend: backend)
+        app = AppDependencies(container: container, backend: backend, reminderCenter: DemoReminderCenter())
         store = SyncStore(context: ModelContext(container))
     }
 
