@@ -123,6 +123,11 @@ enum SyncKind: String, Sendable {
 enum PipModelContainer {
     /// - Parameter url: where to store the database; `nil` for the default place.
     static func make(url: URL? = nil) throws -> ModelContainer {
+        if url == nil {
+            // Missing on first launch; Core Data copes, but logs a page of errors.
+            try FileManager.default.createDirectory(
+                at: .applicationSupportDirectory, withIntermediateDirectories: true)
+        }
         let schema = Schema(versionedSchema: PipSchemaV1.self)
         // Supabase does the syncing, so SwiftData's own CloudKit sync stays off.
         let configuration = url.map { ModelConfiguration(schema: schema, url: $0, cloudKitDatabase: .none) }

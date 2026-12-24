@@ -19,6 +19,6 @@ additional_redirect_urls = ["pip://auth/callback"]
 minimum_password_length = 8
 
 [auth.email]
-enable_signup = true
+enabled = true
 double_confirm_changes = true
 enable_confirmations = true

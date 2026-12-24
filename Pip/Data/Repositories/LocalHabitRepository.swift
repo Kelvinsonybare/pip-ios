@@ -79,6 +79,7 @@ final class LocalHabitRepository: HabitRepository {
         )).map(HabitCompletion.init(record:))
     }
 
+    @discardableResult
     func complete(habitID: UUID, on day: LocalDay) throws -> HabitCompletion {
         _ = try habitRecord(habitID)
         if let existing = try completionRecord(habitID, day) {
@@ -109,6 +110,7 @@ final class LocalHabitRepository: HabitRepository {
         )).map(HabitStart.init(record:))
     }
 
+    @discardableResult
     func start(habitID: UUID, kind: HabitStart.Kind) throws -> HabitStart {
         _ = try habitRecord(habitID)
         let start = HabitStart(

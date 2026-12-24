@@ -19,11 +19,11 @@ jobs:
           set -o pipefail
           device=$(xcrun simctl list devices available --json |
             jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
-          xcodebuild test -project Pip.xcodeproj -scheme Pip \
+          xcodebuild test -onlyUsePackageVersionsFromResolvedFile -project Pip.xcodeproj -scheme Pip \
             -destination "platform=iOS Simulator,id=$device" \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO |
             grep -vE '^    ( |cd |builtin|/Applications|export)'
-      - name: Screenshot
+      - name: Launch and take a screenshot
         run: |
           device=$(xcrun simctl list devices booted --json | jq -r '[.devices[][]][0].udid // empty')
           if [ -z "$device" ]; then
@@ -35,8 +35,9 @@ jobs:
           xcrun simctl install "$device" build/Build/Products/Debug-iphonesimulator/Pip.app
           xcrun simctl launch "$device" com.kelvinsonybare.pip
           sleep 5
+          # Fails if the app crashed.
+          xcrun simctl spawn "$device" launchctl list | grep com.kelvinsonybare.pip
           xcrun simctl io "$device" screenshot launch.png
-          cat Pip.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
       - uses: actions/upload-artifact@v4
         with:
           name: launch-screenshot
@@ -52,4 +53,4 @@ jobs:
           version: latest
       - run: supabase db start
       - run: supabase test db
-      - run: supabase db lint --level warning --fail-on warning
+      - run: supabase db lint --schema public,private --level warning --fail-on warning
