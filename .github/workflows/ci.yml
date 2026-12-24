@@ -60,3 +60,8 @@ jobs:
       - run: supabase test db
       - run: python3 supabase/tests/api_test.py
       - run: supabase db lint --schema public,private --level warning --fail-on warning
+      - name: Why signing in failed
+        if: failure()
+        run: |
+          docker logs supabase_auth_pip 2>&1 | grep -iE "template|error" | tail -20
+          docker exec supabase_kong_pip sh -c 'ls -la /home/kong/templates/email; cat logs/email_templates_*.log' | tail -20
