@@ -6,6 +6,8 @@ struct HomeView: View {
     /// Where Pip can stand.
     let gapChanged: (CGRect) -> Void
     let open: () -> Void
+    /// `nil` when there are no accounts.
+    let openAccount: (() -> Void)?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -52,6 +54,10 @@ struct HomeView: View {
                 .contentTransition(.numericText())
                 .animation(.snappy, value: model.doneCount)
                 .accessibilityLabel("\(model.doneCount) of \(model.habits.count) habits done today")
+            if let openAccount {
+                RoundButton(symbol: "person.fill", label: "Your account", action: openAccount)
+                    .padding(.leading, PipSpacing.small)
+            }
         }
     }
 

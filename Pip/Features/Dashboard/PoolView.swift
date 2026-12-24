@@ -88,10 +88,10 @@ struct PoolView<Figure: View>: View {
     private var controls: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                roundButton("chevron.left", label: "Back", action: close)
+                RoundButton(symbol: "chevron.left", label: "Back", action: close)
                 Spacer()
                 if value > 0 {
-                    roundButton("arrow.uturn.backward", label: "Undo") { model.removeStep(from: habit) }
+                    RoundButton(symbol: "arrow.uturn.backward", label: "Undo") { model.removeStep(from: habit) }
                         .transition(.scale.combined(with: .opacity))
                 }
             }
@@ -123,18 +123,6 @@ struct PoolView<Figure: View>: View {
         .padding(.horizontal, PipSpacing.page)
         .padding(.top, PipSpacing.small)
         .padding(.bottom, PipSpacing.medium)
-    }
-
-    private func roundButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(PipColor.ink)
-                .frame(width: 46, height: 46)
-                .background(PipColor.track, in: Circle())
-        }
-        .buttonStyle(.pressable)
-        .accessibilityLabel(label)
     }
 }
 

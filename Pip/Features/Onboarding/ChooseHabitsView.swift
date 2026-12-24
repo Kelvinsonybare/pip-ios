@@ -10,16 +10,7 @@ struct ChooseHabitsView: View {
 
     var body: some View {
         PageLayout {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("What shall we\nlook after?")
-                    .font(PipTypography.title)
-                    .foregroundStyle(PipColor.ink)
-                    .accessibilityAddTraits(.isHeader)
-                Text("Pick one or two. Small is good.")
-                    .font(PipTypography.body)
-                    .foregroundStyle(PipColor.inkSoft)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            PageHeading(title: "What shall we\nlook after?", detail: "Pick one or two. Small is good.")
         } gap: {
             Color.clear.onGeometryChange(for: CGRect.self) { $0.frame(in: .named("root")) } action: { gapChanged($0) }
         } panel: {
@@ -45,15 +36,7 @@ struct ChooseHabitsView: View {
             .animation(.easeInOut(duration: 0.35), value: chosen)
             .sensoryFeedback(.selection, trigger: chosen)
 
-            Button { done(chosen) } label: {
-                Text("Let's go")
-                    .font(PipTypography.button)
-                    .foregroundStyle(PipColor.onInk)
-                    .frame(maxWidth: .infinity, minHeight: 58)
-                    .background(PipColor.ink, in: Capsule())
-                    .opacity(chosen.isEmpty ? 0.35 : 1)
-            }
-            .buttonStyle(.pressable)
+            CapsuleButton(title: "Let's go") { done(chosen) }
             .disabled(chosen.isEmpty)
             .padding(.top, PipSpacing.page)
         }

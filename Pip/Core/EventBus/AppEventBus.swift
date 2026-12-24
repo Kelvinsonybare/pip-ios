@@ -11,6 +11,8 @@ enum AppEvent: Equatable, Sendable {
     case habitProgressed(habitID: UUID, day: LocalDay, value: Int)
     case habitCompleted(habitID: UUID, day: LocalDay)
     case habitCompletionUndone(habitID: UUID, day: LocalDay)
+    /// Changes made on another device have arrived.
+    case habitsSynced
 }
 
 /// Lets features and the companion communicate without knowing each other.

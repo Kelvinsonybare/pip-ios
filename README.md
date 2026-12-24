@@ -2,8 +2,8 @@
 
 A companion-led habit app for iOS that makes it easier to start, continue and start again.
 
-**Status:** the foundation, plus the main screens: welcome, choosing habits, today, and filling one up.
-Accounts, syncing, creating your own habits and reminders are not built yet.
+**Status:** the main screens (welcome, choosing habits, today, filling one up), accounts and syncing.
+Creating your own habits and reminders are not built yet.
 
 ## Run it
 
@@ -12,9 +12,24 @@ You need Xcode 26 and iOS 17 or later.
 1. Open `Pip.xcodeproj`.
 2. Pick an iPhone simulator and press Run.
 
-It works without a backend: data is stored on the device. To use a Supabase project, copy
-`Config/Secrets.example.xcconfig` to `Config/Secrets.xcconfig` and fill in the URL and **publishable** key.
-The app refuses to open with a secret or service-role key.
+It works without a backend: data is stored on the device, and nothing about accounts is shown.
+
+To try accounts without one, add `-pip-new` to the scheme's launch arguments. Any email address works, and the
+code is 123456.
+
+## Accounts
+
+1. Create a Supabase project, then `supabase link` and `supabase db push`.
+2. Copy `Config/Secrets.example.xcconfig` to `Config/Secrets.xcconfig` and fill in the URL and **publishable**
+   key. The app refuses to open with a secret or service-role key.
+3. In the dashboard, under Authentication → Emails, put `supabase/templates/code.html` in both the **Confirm
+   signup** and **Magic link** templates, and set up your own SMTP server. Supabase's built-in one only writes to
+   members of your team.
+4. For Sign in with Apple, choose your team in Xcode (it needs a paid Apple Developer account), then enable Apple
+   under Authentication → Sign In / Providers with `com.kelvinsonybare.pip` as the client ID.
+
+Before the App Store: Apple also wants its sign-in tokens revoked when an account is deleted. That needs a
+private key on a server, and is not built yet.
 
 ## Database
 
@@ -23,9 +38,11 @@ With the [Supabase CLI](https://supabase.com/docs/guides/local-development) and 
 ```bash
 supabase start      # local stack, with the migrations applied
 supabase test db    # schema and row-level security tests
+python3 supabase/tests/api_test.py    # sign in, sync and delete an account through the API
 ```
 
-To apply the migrations to a hosted project, run `supabase link` and then `supabase db push`.
+`supabase/tests/sync.json` holds the rows that both the API test and the app's tests use, so the two cannot
+drift apart.
 
 ## Pip
 
@@ -47,11 +64,18 @@ License in `Pip/Resources/Fonts`.
 ```text
 View → HabitRepository → SwiftData: the change + a queued operation, in one save
                        → AppEventBus → PipCompanion
+                                     → Syncer ⇄ Supabase
 ```
 
 - **Local first.** Every change is saved on the device before anything else happens.
-- **Queue.** `PendingOperation` holds what still has to reach Supabase, in order. The part that sends it
-  comes after sign-in exists.
+- **Queue.** `PendingOperation` holds what still has to reach Supabase, in order. An operation is removed only once
+  the server has confirmed it, and sending one twice does no harm. `Syncer` sends after every change and retries
+  with growing pauses.
+- **Taking over changes.** When the app opens it fetches the whole account in one consistent answer
+  (`my_habit_data()`) and makes the device match, except for rows with unsent changes. If two phones change the
+  same day offline, the one that syncs last wins.
+- **One owner.** Habits made before signing in join the account. After that they belong to it: signing out clears
+  the device, and nobody else can sign in over them.
 - **Events are published only after a successful save**, so Pip never celebrates something that was lost.
 - **Starting and completing are separate** in the app, on the device and in the database.
 - **Days are `LocalDay`, not `Date`**, so a completion stays on its day when the user changes time zone.
@@ -61,9 +85,9 @@ View → HabitRepository → SwiftData: the change + a queued operation, in one 
 | `Pip/App` | Entry point and dependency setup |
 | `Pip/Features` | Screens |
 | `Pip/Companion` | Pip: reactions, lines and drawing |
-| `Pip/Core` | Design tokens, Supabase setup, local storage, event bus |
-| `Pip/Data` | Models and repositories |
+| `Pip/Core` | Design tokens, Supabase, local storage, event bus |
+| `Pip/Data` | Models, repositories and syncing |
 | `PipTests`, `PipUITests` | App tests. The UI tests also take the screenshots CI attaches to each run |
-| `supabase` | Migrations and database tests |
+| `supabase` | Migrations, email template, and database and API tests |
 
 New files under `Pip/` and `PipTests/` join the project automatically.

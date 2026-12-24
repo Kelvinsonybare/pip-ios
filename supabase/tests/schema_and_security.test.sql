@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(40);
+select plan(48);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('aaaaaaaa-0000-0000-0000-000000000000', 'a@example.com', '{"full_name": "Ada"}'),
@@ -91,6 +91,20 @@ select throws_ok($$insert into habit_categories (name, icon, is_default)
 select is_empty($$update habit_categories set name = 'Hacked' returning 1$$,
   'cannot edit built-in categories');
 
+-- Syncing
+prepare send_completion(numeric) as
+  insert into habit_completions (id, habit_id, scheduled_date, value)
+  values ('c1000000-0000-0000-0000-000000000000', 'a1000000-0000-0000-0000-000000000000', '2026-01-04', $1)
+  on conflict (id) do update set value = excluded.value;
+execute send_completion(1);
+select lives_ok('execute send_completion(3)', 'the same row can be sent twice');
+select results_eq($$
+  select key, jsonb_array_length(value) from jsonb_each(my_habit_data()) order by key
+$$, $$values ('completions', 2), ('habits', 4), ('starts', 1)$$, 'everything arrives in one answer');
+select is(
+  (select c ->> 'value' from jsonb_array_elements(my_habit_data() -> 'completions') as c
+   where c ->> 'scheduled_date' = '2026-01-04'), '3', 'with the latest value');
+
 -- User B sees and changes nothing of A's
 set local request.jwt.claims = '{"sub": "bbbbbbbb-0000-0000-0000-000000000000", "role": "authenticated"}';
 
@@ -108,6 +122,21 @@ select throws_ok($$
   insert into habit_completions (habit_id, scheduled_date)
   values ('a1000000-0000-0000-0000-000000000000', '2026-01-03')
 $$, '23503', null, 'cannot attach a completion to someone else''s habit');
+
+select is(my_habit_data(), '{"habits": [], "completions": [], "starts": []}'::jsonb,
+  'and gets none of it when syncing');
+
+-- Deleting an account
+select delete_account();
+reset role;
+select is((select string_agg(left(id::text, 4), ',') from auth.users), 'aaaa',
+  'an account can delete itself, and only itself');
+set local role anon;
+set local request.jwt.claims = '{"role": "anon"}';
+select throws_ok('select delete_account()', '42501', null, 'signed-out users cannot delete accounts');
+select throws_ok('select my_habit_data()', '42501', null, 'nor sync');
+set local role authenticated;
+select throws_ok('select delete_account()', '42501', 'not signed in', 'nobody is not somebody');
 
 -- Deletion
 reset role;

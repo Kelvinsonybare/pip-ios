@@ -3,6 +3,8 @@ import SwiftUI
 /// Pip fills the screen and the words sit in the shadow of their coat.
 struct WelcomeView: View {
     let start: () -> Void
+    /// `nil` when there are no accounts.
+    let signIn: (() -> Void)?
 
     var body: some View {
         VStack(spacing: PipSpacing.small) {
@@ -22,10 +24,19 @@ struct WelcomeView: View {
                     .background(.white, in: Capsule())
             }
             .buttonStyle(.pressable)
+            if let signIn {
+                Button(action: signIn) {
+                    Text("I already have a Pip")
+                        .font(PipTypography.button)
+                        .frame(maxWidth: .infinity, minHeight: 46)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.pressable)
+            }
         }
         .foregroundStyle(.white)
         .padding(.horizontal, PipSpacing.page)
-        .padding(.bottom, PipSpacing.medium)
+        .padding(.bottom, signIn == nil ? PipSpacing.medium : PipSpacing.xSmall)
         .frame(maxWidth: .infinity)
         .background {
             LinearGradient(

@@ -48,3 +48,86 @@ struct PressableButtonStyle: ButtonStyle {
 extension ButtonStyle where Self == PressableButtonStyle {
     static var pressable: PressableButtonStyle { PressableButtonStyle() }
 }
+
+/// The full-width button. One prominent one per screen.
+struct CapsuleButton: View {
+    let title: LocalizedStringKey
+    var isProminent = true
+    var isWorking = false
+    let action: () -> Void
+
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(PipTypography.button)
+                .multilineTextAlignment(.center)
+                .opacity(isWorking ? 0 : 1)
+                .overlay { if isWorking { ProgressView().tint(foreground) } }
+                .foregroundStyle(foreground)
+                .padding(.horizontal, PipSpacing.medium)
+                .frame(maxWidth: .infinity, minHeight: 58)
+                .background(isProminent ? PipColor.ink : PipColor.track, in: Capsule())
+                .opacity(isEnabled || isWorking ? 1 : 0.35)
+        }
+        .buttonStyle(.pressable)
+        .allowsHitTesting(!isWorking)
+    }
+
+    private var foreground: Color { isProminent ? PipColor.onInk : PipColor.ink }
+}
+
+struct RoundButton: View {
+    let symbol: String
+    let label: LocalizedStringKey
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(PipColor.ink)
+                .frame(width: 46, height: 46)
+                .background(PipColor.track, in: Circle())
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel(label)
+    }
+}
+
+/// The title at the top of a page, and the line below it.
+struct PageHeading: View {
+    let title: LocalizedStringKey
+    let detail: LocalizedStringKey
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(PipTypography.title)
+                .foregroundStyle(PipColor.ink)
+                .accessibilityAddTraits(.isHeader)
+            Text(detail)
+                .font(PipTypography.body)
+                .foregroundStyle(PipColor.inkSoft)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// For the way out: as wide as the buttons above it, but without a shape.
+struct QuietButton: View {
+    let title: LocalizedStringKey
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(PipTypography.button)
+                .foregroundStyle(PipColor.inkSoft)
+                .frame(maxWidth: .infinity, minHeight: 46)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.pressable)
+    }
+}

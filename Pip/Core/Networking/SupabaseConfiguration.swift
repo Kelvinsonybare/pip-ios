@@ -54,6 +54,11 @@ struct SupabaseConfiguration: Equatable, Sendable {
 
 extension SupabaseClient {
     convenience init(configuration: SupabaseConfiguration) {
-        self.init(supabaseURL: configuration.url, supabaseKey: configuration.publishableKey)
+        self.init(
+            supabaseURL: configuration.url, supabaseKey: configuration.publishableKey,
+            // Signing in uses codes and Apple, never links, so nothing has to be
+            // remembered between asking and answering.
+            options: SupabaseClientOptions(
+                auth: .init(flowType: .implicit, emitLocalSessionAsInitialSession: true)))
     }
 }

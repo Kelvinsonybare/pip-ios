@@ -1,12 +1,27 @@
 import Foundation
+import Supabase
 
-// Rows as Supabase expects them. `user_id` is left out on purpose: habits can be
-// created before signing in, and the database fills in the signed-in user.
+// Rows as Supabase sends and expects them. `user_id` is left out on purpose:
+// habits can be created before signing in, and the database fills in the
+// signed-in user.
 //
 // Optional values are written as explicit nulls, because leaving one out of an
 // update would keep the old value.
 
-struct HabitRow: Encodable {
+/// JSON the way Supabase reads and writes it, down to the milliseconds.
+enum SyncJSON {
+    static let encoder = PostgrestClient.Configuration.jsonEncoder
+    static let decoder = PostgrestClient.Configuration.jsonDecoder
+}
+
+/// Everything in an account, as of one moment. The result of `my_habit_data()`.
+struct AccountData: Decodable, Sendable {
+    var habits: [HabitRow]
+    var completions: [EntryRow]
+    var starts: [StartRow]
+}
+
+struct HabitRow: Codable, Sendable {
     let habit: Habit
 
     enum CodingKeys: String, CodingKey {
@@ -20,6 +35,36 @@ struct HabitRow: Encodable {
         case unit
         case isActive = "is_active"
         case createdAt = "created_at"
+    }
+
+    init(habit: Habit) { self.habit = habit }
+
+    init(from decoder: any Decoder) throws {
+        let row = try decoder.container(keyedBy: CodingKeys.self)
+        let type = try row.decode(String.self, forKey: .frequencyType)
+        let config = try row.decode(HabitFrequency.Config.self, forKey: .frequencyConfig)
+        guard let frequency = HabitFrequency(type: type, config: config) else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .frequencyType, in: row, debugDescription: "Not a frequency: \(type)")
+        }
+        let goal: HabitGoal = if let target = try row.decodeIfPresent(Int.self, forKey: .targetValue),
+                                 let unit = try row.decodeIfPresent(String.self, forKey: .unit) {
+            .amount(target, unit: unit)
+        } else {
+            .once
+        }
+        habit = Habit(
+            id: try row.decode(UUID.self, forKey: .id),
+            name: try row.decode(String.self, forKey: .name),
+            details: try row.decodeIfPresent(String.self, forKey: .description),
+            category: try row.decode(String.self, forKey: .category),
+            icon: try row.decode(String.self, forKey: .icon),
+            goal: goal, frequency: frequency,
+            // Postgres adds the seconds.
+            reminderTime: try row.decodeIfPresent(String.self, forKey: .reminderTime).map { String($0.prefix(5)) },
+            startDate: try row.decode(LocalDay.self, forKey: .startDate),
+            isActive: try row.decode(Bool.self, forKey: .isActive),
+            createdAt: try row.decode(Date.self, forKey: .createdAt))
     }
 
     func encode(to encoder: any Encoder) throws {
@@ -48,7 +93,7 @@ struct HabitRow: Encodable {
     }
 }
 
-struct EntryRow: Encodable {
+struct EntryRow: Codable, Sendable {
     let entry: HabitEntry
 
     enum CodingKeys: String, CodingKey {
@@ -57,6 +102,17 @@ struct EntryRow: Encodable {
         case day = "scheduled_date"
         case value
         case loggedAt = "completed_at"
+    }
+
+    init(entry: HabitEntry) { self.entry = entry }
+
+    init(from decoder: any Decoder) throws {
+        let row = try decoder.container(keyedBy: CodingKeys.self)
+        entry = HabitEntry(
+            habitID: try row.decode(UUID.self, forKey: .habitID),
+            day: try row.decode(LocalDay.self, forKey: .day),
+            value: try row.decode(Int.self, forKey: .value),
+            loggedAt: try row.decode(Date.self, forKey: .loggedAt))
     }
 
     func encode(to encoder: any Encoder) throws {
@@ -69,7 +125,7 @@ struct EntryRow: Encodable {
     }
 }
 
-struct StartRow: Encodable {
+struct StartRow: Codable, Sendable {
     let start: HabitStart
 
     enum CodingKeys: String, CodingKey {
@@ -79,6 +135,19 @@ struct StartRow: Encodable {
         case startedAt = "started_at"
         case durationSeconds = "duration_seconds"
         case completedStartAction = "completed_start_action"
+    }
+
+    init(start: HabitStart) { self.start = start }
+
+    init(from decoder: any Decoder) throws {
+        let row = try decoder.container(keyedBy: CodingKeys.self)
+        start = HabitStart(
+            id: try row.decode(UUID.self, forKey: .id),
+            habitID: try row.decode(UUID.self, forKey: .habitID),
+            kind: try row.decode(HabitStart.Kind.self, forKey: .kind),
+            startedAt: try row.decode(Date.self, forKey: .startedAt),
+            durationSeconds: try row.decodeIfPresent(Int.self, forKey: .durationSeconds),
+            completedStartAction: try row.decode(Bool.self, forKey: .completedStartAction))
     }
 
     func encode(to encoder: any Encoder) throws {

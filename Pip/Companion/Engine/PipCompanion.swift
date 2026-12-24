@@ -45,7 +45,7 @@ final class PipCompanion {
             show(.celebrating, PipDialogue.done(habit), for: .seconds(2.6))
         case .habitCompletionUndone:
             show(.calm, PipDialogue.undone, for: .seconds(1.6))
-        case .habitStarted, .habitCreated, .habitUpdated, .habitDeleted:
+        case .habitStarted, .habitCreated, .habitUpdated, .habitDeleted, .habitsSynced:
             break
         }
     }

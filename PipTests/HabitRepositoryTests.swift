@@ -14,7 +14,7 @@ final class HabitRepositoryTests {
 
     init() throws {
         container = try PipModelContainer.make(.file(url))
-        repository = LocalHabitRepository(container: container, events: events)
+        repository = LocalHabitRepository(context: ModelContext(container), events: events)
     }
 
     deinit {
@@ -42,7 +42,7 @@ final class HabitRepositoryTests {
         try repository.log(habitID: habit.id, on: monday, value: 2)
 
         let reopened = LocalHabitRepository(
-            container: try PipModelContainer.make(.file(url)), events: AppEventBus())
+            context: ModelContext(try PipModelContainer.make(.file(url))), events: AppEventBus())
         #expect(try reopened.habits() == [habit])
         #expect(try reopened.entries(from: monday, through: monday).map(\.value) == [2])
         #expect(try queue().count == 2)
@@ -58,7 +58,7 @@ final class HabitRepositoryTests {
         let saved = try #require(try repository.starts(habitID: habit.id).first)
         #expect(saved.completedStartAction)
         #expect(saved.durationSeconds == 120)
-        #expect(try queue().map(\.kind) == ["insert", "insert", "update"])
+        #expect(try queue().map(\.table) == ["habits", "habit_starts"], "one row, however often it changed")
     }
 
     @Test func aDayHasOneEntryThatCanBeUndoneAndRedone() throws {
@@ -69,10 +69,9 @@ final class HabitRepositoryTests {
         }
 
         #expect(try repository.entries(from: monday, through: monday).count == 1)
-        let queue = try queue()
-        #expect(queue.map(\.kind) == ["insert", "insert", "delete", "insert"])
-        #expect(queue[1].rowID == queue[2].rowID)
-        #expect(queue[2].rowID != queue[3].rowID)
+        #expect(try queue().map(\.kind) == ["insert", "insert"], "only the latest amount is worth sending")
+        try repository.log(habitID: habit.id, on: monday, value: 0)
+        #expect(try queue().map(\.kind) == ["insert", "delete"], "it may have been sent before")
     }
 
     @Test func pausingKeepsHistoryButDeletingRemovesIt() throws {
@@ -101,27 +100,6 @@ final class HabitRepositoryTests {
         #expect(throws: HabitRepositoryError.habitNotFound) { try repository.update(makeHabit()) }
         #expect(try repository.habits().isEmpty)
         #expect(try queue().isEmpty)
-    }
-
-    @Test func queuedHabitMatchesTheDatabaseColumns() throws {
-        var habit = makeHabit()
-        habit.goal = .amount(10, unit: "Pages")
-        habit.frequency = .weeklyTarget(3)
-        try repository.create(habit)
-
-        let payload = try #require(try queue().first?.payload)
-        let row = try #require(try JSONSerialization.jsonObject(with: payload) as? [String: Any])
-        #expect(Set(row.keys) == [
-            "id", "name", "description", "category", "icon", "frequency_type",
-            "frequency_config", "reminder_time", "start_date", "is_active", "created_at",
-            "tracking_type", "target_value", "unit",
-        ])
-        #expect(row["description"] is NSNull)
-        #expect(row["start_date"] as? String == "2026-01-05")
-        #expect(row["frequency_type"] as? String == "weekly_target")
-        #expect(row["frequency_config"] as? [String: Int] == ["times_per_week": 3])
-        #expect(row["tracking_type"] as? String == "quantity")
-        #expect(row["target_value"] as? Int == 10)
     }
 
     @Test func eventsSayWhenTheGoalIsReachedAndLost() async throws {

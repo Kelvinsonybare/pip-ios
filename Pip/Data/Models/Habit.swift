@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 struct Habit: Identifiable, Equatable, Sendable {
@@ -88,12 +89,25 @@ enum HabitGoal: Hashable, Sendable {
 
 /// How much of a habit was done on one day. Stored in `habit_completions`.
 struct HabitEntry: Identifiable, Equatable, Sendable {
-    let id: UUID
     let habitID: UUID
     let day: LocalDay
     var value: Int
     /// When the value last changed.
     var loggedAt: Date
+
+    var id: UUID { Self.id(habitID: habitID, day: day) }
+
+    /// The same habit and day give the same id on every device (a version 5 UUID),
+    /// so two phones that log the same day offline still mean the same row.
+    static func id(habitID: UUID, day: LocalDay) -> UUID {
+        var hash = Insecure.SHA1()
+        withUnsafeBytes(of: habitID.uuid) { hash.update(bufferPointer: $0) }
+        hash.update(data: Data(day.description.utf8))
+        var bytes = Array(hash.finalize().prefix(16))
+        bytes[6] = bytes[6] & 0x0F | 0x50
+        bytes[8] = bytes[8] & 0x3F | 0x80
+        return bytes.withUnsafeBytes { UUID(uuid: $0.loadUnaligned(as: uuid_t.self)) }
+    }
 }
 
 /// Beginning a habit. Never counts as completing it.

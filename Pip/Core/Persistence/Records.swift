@@ -9,7 +9,10 @@ import SwiftData
 enum PipSchemaV1: VersionedSchema {
     static let versionIdentifier = Schema.Version(1, 0, 0)
     static var models: [any PersistentModel.Type] {
-        [HabitRecord.self, EntryRecord.self, StartRecord.self, PendingOperation.self]
+        [
+            HabitRecord.self, EntryRecord.self, StartRecord.self, PendingOperation.self,
+            AccountRecord.self,
+        ]
     }
 
     @Model
@@ -97,20 +100,33 @@ enum PipSchemaV1: VersionedSchema {
         var table: String
         var kind: String
         var rowID: UUID
+        /// The habit the row belongs to; for a habit, the habit itself.
+        var habitID: UUID?
         /// The row as JSON, ready to send. `nil` for deletions.
         var payload: Data?
         var attempts: Int
         var lastError: String?
 
-        init(sequence: Int, table: SyncTable, kind: SyncKind, rowID: UUID, payload: Data?) {
+        init(sequence: Int, table: SyncTable, kind: SyncKind, rowID: UUID, habitID: UUID, payload: Data?) {
             id = UUID()
             self.sequence = sequence
             self.table = table.rawValue
             self.kind = kind.rawValue
             self.rowID = rowID
+            self.habitID = habitID
             self.payload = payload
             attempts = 0
         }
+    }
+
+    /// Whose habits these are, once somebody has signed in. At most one row. It is
+    /// erased together with the habits, so one person's can never be sent to
+    /// another person's account.
+    @Model
+    final class AccountRecord {
+        @Attribute(.unique) var userID: UUID
+
+        init(userID: UUID) { self.userID = userID }
     }
 }
 
@@ -118,15 +134,21 @@ typealias HabitRecord = PipSchemaV1.HabitRecord
 typealias EntryRecord = PipSchemaV1.EntryRecord
 typealias StartRecord = PipSchemaV1.StartRecord
 typealias PendingOperation = PipSchemaV1.PendingOperation
+typealias AccountRecord = PipSchemaV1.AccountRecord
 
-enum SyncTable: String, Sendable {
+enum SyncTable: String, CaseIterable, Sendable {
     case habits
     case entries = "habit_completions"
     case starts = "habit_starts"
 }
 
 enum SyncKind: String, Sendable {
-    case insert, update, delete
+    /// Creates the row, or replaces it if it is already there.
+    case insert
+    /// Changes the row only if it still exists, so that editing a habit does not
+    /// bring it back after another device deleted it.
+    case update
+    case delete
 }
 
 enum PipModelContainer {
