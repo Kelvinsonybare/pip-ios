@@ -57,9 +57,9 @@ struct PoolView<Figure: View>: View {
                     .mask(wave)
                 wave.fill(LinearGradient(
                     stops: [
-                        .init(color: theme.soft.opacity(0.55), location: 0),
-                        .init(color: theme.deep.opacity(0.62), location: 0.5),
-                        .init(color: theme.deep.opacity(0.9), location: 1),
+                        .init(color: theme.deep.opacity(0.28), location: 0),
+                        .init(color: theme.deep.opacity(0.55), location: 0.5),
+                        .init(color: theme.deep.opacity(0.95), location: 1),
                     ],
                     startPoint: UnitPoint(x: 0.5, y: level / size.height), endPoint: .bottom))
                 // A second swell just behind the first gives the surface depth.
@@ -106,6 +106,7 @@ struct PoolView<Figure: View>: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                     .padding(.top, PipSpacing.small)
+                    .padding(.bottom, -14)
                 Text("of \(habit.goal.summary)")
                     .font(PipTypography.body)
                     .foregroundStyle(PipColor.inkSoft)
@@ -140,7 +141,7 @@ struct PoolView<Figure: View>: View {
 enum PoolLevel {
     /// Never quite empty, so there is always something to tap.
     static func y(progress: Double, height: CGFloat) -> CGFloat {
-        height * (0.90 - 0.42 * progress)
+        height * (0.90 - 0.36 * progress)
     }
 }
 

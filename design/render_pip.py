@@ -112,7 +112,8 @@ def add_fur(name, p, n, comb, length, colour, material, width=0.0032):
     steps = 6
     length = length * rng.uniform(0.6, 1.2, count)
     clump = noise(p, 9, 1) * 0.20 + noise(p, 26, 2) * 0.22
-    d = n * 0.62 + comb * 0.62 + clump + rng.normal(size=p.shape) * 0.16
+    # Lying fairly flat: strands that point at the camera show dark roots.
+    d = n * 0.34 + comb / (np.linalg.norm(comb, axis=1, keepdims=True) + 0.15) * 0.8 + clump + rng.normal(size=p.shape) * 0.16
     d /= np.linalg.norm(d, axis=1, keepdims=True)
     pts = np.empty((count, steps, 3))
     pts[:, 0] = p - n * 0.004
@@ -127,7 +128,7 @@ def add_fur(name, p, n, comb, length, colour, material, width=0.0032):
     rad = (width * 0.5 * rng.uniform(0.7, 1.3, count))[:, None] * taper
     a = data.attributes.get("radius") or data.attributes.new("radius", "FLOAT", "POINT")
     a.data.foreach_set("value", rad.astype(np.float32).ravel())
-    shade = np.linspace(0.62, 1.22, steps)[None, :, None]
+    shade = np.linspace(0.85, 1.2, steps)[None, :, None]
     c = colour[:, None, :] * shade * rng.uniform(0.85, 1.15, count)[:, None, None]
     c = np.concatenate([c, np.ones((count, steps, 1))], 2)
     data.attributes.new("tint", "FLOAT_COLOR", "POINT").data.foreach_set(

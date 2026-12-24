@@ -78,9 +78,10 @@ struct RootView: View {
 
     private func pip(_ size: CGSize) -> some View {
         let place = placement(size)
+        let hop: CGFloat = reduceMotion ? 0 : 1
         return PipView(mood: stage == .choose ? .curious : companion.mood, width: place.width)
             .keyframeAnimator(initialValue: 0.0, trigger: companion.hops) { pip, lift in
-                pip.offset(y: reduceMotion ? 0 : -lift)
+                pip.offset(y: -lift * hop)
             } keyframes: { _ in
                 SpringKeyframe(26, duration: 0.18)
                 SpringKeyframe(0, duration: 0.45, spring: .bouncy)
@@ -104,7 +105,7 @@ struct RootView: View {
         let middle = size.width / 2
         switch stage {
         case .welcome:
-            return Placement(width: size.width * 1.72, putting: PipArt.eyes, at: size.height * 0.37, x: middle)
+            return Placement(width: size.width * 1.72, putting: PipArt.eyes, at: size.height * 0.42, x: middle)
         case .choose, .home:
             // As large as the gap allows, looking over the panel's edge.
             let room = gap.height > 0 ? gap : CGRect(x: 0, y: size.height * 0.18, width: size.width, height: size.height * 0.3)
@@ -112,7 +113,7 @@ struct RootView: View {
             return Placement(
                 width: min(fitted, size.width * 0.9), putting: PipArt.waist, at: room.maxY, x: middle)
         case .pool:
-            let width = size.width * 0.9
+            let width = size.width * 0.82
             let progress = model.focus.map(model.progress) ?? 0
             let chin = size.height * 0.80 - (PipArt.chin - PipArt.feet) * width / PipArt.width
             // Stands on the bottom until the water reaches the chin, then floats.

@@ -41,7 +41,7 @@ struct PipView: View {
     private func arm(raised: Double, wave: Double) -> some View {
         Image(.pipArm).resizable()
             .rotationEffect(.degrees(wave), anchor: PipArt.shoulder)
-            .rotationEffect(.degrees(-108 * (1 - raised)), anchor: PipArt.shoulder)
+            .rotationEffect(.degrees(-14 - 94 * (1 - raised)), anchor: PipArt.shoulder)
     }
 
     /// 0 open, 1 closed.
@@ -69,7 +69,7 @@ enum PipArt {
 
     static let top: CGFloat = 1.42
     static let eyes: CGFloat = 0.27
-    static let chin: CGFloat = -0.22
+    static let chin: CGFloat = -0.36
     /// Where a panel cuts Pip off when they peek over it.
     static let waist: CGFloat = -0.40
     static let feet: CGFloat = -1.27
@@ -160,7 +160,7 @@ private struct PipFace: View {
             .frame(width: frame.width * unit, height: frame.height * unit)
             .mask {
                 LidShape(blink: blink, cheeks: pose.cheeks)
-                    .blur(radius: 0.008 * unit)
+                    .blur(radius: 0.02 * unit)
             }
             .position(at(frame.midX, frame.midY))
     }
@@ -177,7 +177,7 @@ private struct PipFace: View {
         Capsule()
             .fill(brow)
             .frame(width: 0.24 * unit, height: 0.075 * unit)
-            .rotationEffect(.degrees(side * (14 + 6 * pose.brows)))
+            .rotationEffect(.degrees(side * (9 - 5 * pose.brows)))
             .position(at(side * 0.42, 0.62))
             .offset(y: -0.05 * pose.brows * unit)
     }
@@ -189,7 +189,8 @@ private struct PipFace: View {
             Ellipse()
                 .fill(Color(red: 0.95, green: 0.55, blue: 0.56))
                 .frame(width: 0.22 * unit, height: 0.17 * unit)
-                .offset(y: (0.02 + 0.13 * pose.mouth) * unit)
+                .offset(y: (0.13 * pose.mouth - 0.05) * unit)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .mask(shape)
             shape.stroke(ink, style: StrokeStyle(lineWidth: 0.03 * unit, lineJoin: .round))
         }
@@ -247,7 +248,7 @@ private struct LidShape: Shape {
     func path(in rect: CGRect) -> Path {
         guard blink > 0.01 || cheeks > 0.01 else { return Path() }
         let unit = rect.width / PipArt.lids.width
-        let eye = CGSize(width: PipArt.eyeSize.width * 1.18 * unit, height: PipArt.eyeSize.height * 1.18 * unit)
+        let eye = CGSize(width: PipArt.eyeSize.width * 1.24 * unit, height: PipArt.eyeSize.height * 1.24 * unit)
         let y = (PipArt.lids.maxY - PipArt.eyes) * unit
         var path = Path()
         for side in [-1.0, 1.0] {

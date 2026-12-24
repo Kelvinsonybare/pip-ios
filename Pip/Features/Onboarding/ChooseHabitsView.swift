@@ -5,6 +5,7 @@ struct ChooseHabitsView: View {
     let gapChanged: (CGRect) -> Void
     let done: ([HabitSuggestion]) -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var chosen: [HabitSuggestion] = []
 
     var body: some View {
@@ -22,7 +23,7 @@ struct ChooseHabitsView: View {
         } gap: {
             Color.clear.onGeometryChange(for: CGRect.self) { $0.frame(in: .named("root")) } action: { gapChanged($0) }
         } panel: {
-            LazyVGrid(columns: Array(repeating: GridItem(spacing: 12), count: 3), spacing: 12) {
+            LazyVGrid(columns: Array(repeating: GridItem(spacing: 12), count: typeSize.isAccessibilitySize ? 1 : 3), spacing: 12) {
                 ForEach(HabitSuggestion.all) { suggestion in
                     let isChosen = chosen.contains(suggestion)
                     Button {

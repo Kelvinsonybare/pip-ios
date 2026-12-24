@@ -30,9 +30,9 @@ struct WelcomeView: View {
         .background {
             LinearGradient(
                 stops: [
-                    .init(color: PipColor.deepCoat.opacity(0), location: 0.46),
-                    .init(color: PipColor.deepCoat.opacity(0.75), location: 0.58),
-                    .init(color: PipColor.deepCoat, location: 0.67),
+                    .init(color: PipColor.deepCoat.opacity(0), location: 0.55),
+                    .init(color: PipColor.deepCoat.opacity(0.75), location: 0.65),
+                    .init(color: PipColor.deepCoat, location: 0.71),
                 ],
                 startPoint: .top, endPoint: .bottom)
             .ignoresSafeArea()

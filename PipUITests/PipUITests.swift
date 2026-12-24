@@ -61,8 +61,7 @@ final class PipUITests: XCTestCase {
     }
 
     func testDarkMode() {
-        XCUIDevice.shared.appearance = .dark
-        defer { XCUIDevice.shared.appearance = .light }
+        app.launchArguments.append("-pip-dark")
         launch("-pip-history")
         XCTAssert(app.buttons["week"].waitForExistence(timeout: 20))
         picture("10-dark-home")

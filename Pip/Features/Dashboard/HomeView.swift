@@ -8,6 +8,7 @@ struct HomeView: View {
     let open: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         PageLayout {
@@ -115,7 +116,11 @@ struct HomeView: View {
 
     @ViewBuilder private var tiles: some View {
         let others = model.others
-        if others.count > 3 {
+        if typeSize.isAccessibilitySize {
+            VStack(spacing: 12) {
+                ForEach(others) { tile($0) }
+            }
+        } else if others.count > 3 {
             ScrollView(.horizontal) {
                 HStack(spacing: 12) {
                     ForEach(others) { tile($0).containerRelativeFrame(.horizontal, count: 7, span: 2, spacing: 12) }
