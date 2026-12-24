@@ -19,6 +19,12 @@ struct AccountData: Decodable, Sendable {
     var habits: [HabitRow]
     var completions: [EntryRow]
     var starts: [StartRow]
+    var firstSteps: [FirstStepRow]
+
+    enum CodingKeys: String, CodingKey {
+        case habits, completions, starts
+        case firstSteps = "start_actions"
+    }
 }
 
 struct HabitRow: Codable, Sendable {
@@ -158,5 +164,33 @@ struct StartRow: Codable, Sendable {
         try row.encode(start.startedAt, forKey: .startedAt)
         try row.encode(start.durationSeconds, forKey: .durationSeconds)
         try row.encode(start.completedStartAction, forKey: .completedStartAction)
+    }
+}
+
+struct FirstStepRow: Codable, Sendable {
+    let step: HabitFirstStep
+
+    enum CodingKeys: String, CodingKey {
+        case id, title
+        case habitID = "habit_id"
+        case isDefault = "is_default"
+    }
+
+    init(step: HabitFirstStep) { self.step = step }
+
+    init(from decoder: any Decoder) throws {
+        let row = try decoder.container(keyedBy: CodingKeys.self)
+        step = HabitFirstStep(
+            habitID: try row.decode(UUID.self, forKey: .habitID),
+            title: try row.decode(String.self, forKey: .title))
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var row = encoder.container(keyedBy: CodingKeys.self)
+        try row.encode(step.id, forKey: .id)
+        try row.encode(step.habitID, forKey: .habitID)
+        try row.encode(step.title, forKey: .title)
+        // The one that a habit starts with. The database allows others as well.
+        try row.encode(true, forKey: .isDefault)
     }
 }

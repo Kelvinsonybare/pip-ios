@@ -6,6 +6,7 @@ struct HomeView: View {
     /// Where Pip can stand.
     let gapChanged: (CGRect) -> Void
     let open: () -> Void
+    let start: () -> Void
     /// `nil` when there are no accounts.
     let openAccount: (() -> Void)?
     let openHabits: () -> Void
@@ -18,10 +19,15 @@ struct HomeView: View {
         PageLayout {
             header
         } gap: {
-            pipArea
+            PipArea(companion: companion, gapChanged: gapChanged)
         } panel: {
             if let habit = model.focus {
                 focus(habit)
+                if !model.isDone(habit) {
+                    startSmall(habit)
+                        .padding(.top, 12)
+                        .transition(.opacity)
+                }
                 WeekChart(week: model.week(of: habit), goal: habit.goal, theme: HabitTheme(category: habit.category), open: open)
                     .padding(.top, 18)
                 tilesHeading
@@ -31,6 +37,7 @@ struct HomeView: View {
             }
         }
         .animation(PipMotion.reaction(reduceMotion: reduceMotion), value: model.focusID)
+        .animation(PipMotion.reaction(reduceMotion: reduceMotion), value: model.focus.map(model.isDone))
         .onAppear(perform: greet)
         .onChange(of: model.focusID) { greet() }
     }
@@ -65,26 +72,6 @@ struct HomeView: View {
                     .padding(.leading, PipSpacing.small)
             }
         }
-    }
-
-    private var pipArea: some View {
-        Button { companion.tickle() } label: {
-            Color.clear.contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .overlay(alignment: .topTrailing) {
-            PipBubble(text: companion.line)
-                .frame(maxWidth: 150, alignment: .trailing)
-                .padding(.trailing, PipSpacing.page)
-                .padding(.top, 14)
-                .animation(PipMotion.reaction(reduceMotion: reduceMotion), value: companion.line)
-                .allowsHitTesting(false)
-        }
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("root")) } action: { gapChanged($0) }
-        .accessibilityElement(children: .ignore)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityLabel("Pip says: \(companion.line)")
-        .accessibilityAction { companion.tickle() }
     }
 
     private func focus(_ habit: Habit) -> some View {
@@ -134,6 +121,32 @@ struct HomeView: View {
                 isTicked ? "Mark as not done" : isOnce ? "Mark as done" : "Add \(habit.goal.step.formatted())")
             .accessibilityIdentifier("add")
         }
+    }
+
+    /// The smallest way into the habit.
+    private func startSmall(_ habit: Habit) -> some View {
+        let theme = HabitTheme(category: habit.category)
+        let step = model.firstStep(of: habit).title
+        return Button(action: start) {
+            HStack(spacing: PipSpacing.small) {
+                Text(step)
+                    .font(PipTypography.bubble)
+                    .foregroundStyle(PipColor.ink)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "arrow.right")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(theme.strong)
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 10)
+            .frame(minHeight: 48)
+            .background(theme.soft, in: .rect(cornerRadius: 24, style: .continuous))
+            .contentShape(.rect(cornerRadius: 24, style: .continuous))
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel("Start small: \(step)")
+        .accessibilityIdentifier("start")
     }
 
     private var dayOff: some View {

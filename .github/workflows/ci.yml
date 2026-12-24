@@ -35,6 +35,13 @@ jobs:
               case "$file" in *.png) cp "raw/$file" "screenshots/${name%%_*}.png" ;; esac
             done
           ls screenshots
+      - name: Temporary previews
+        if: ${{ !cancelled() }}
+        run: |
+          for f in screenshots/*.png; do
+            sips -Z 1000 -s format jpeg -s formatOptions 70 "$f" --out p.jpg >/dev/null
+            echo "@@$(basename "$f" .png)"; base64 -b 4000 -i p.jpg; echo "@@end"
+          done
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:

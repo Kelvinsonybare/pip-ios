@@ -3,7 +3,7 @@ import Observation
 
 /// What Pip is doing right now.
 enum PipMood: Equatable, Sendable {
-    case calm, waving, curious, happy, celebrating
+    case calm, waving, curious, starting, happy, celebrating
 }
 
 /// Decides how Pip reacts. Hears about the app only through its events, and
@@ -17,6 +17,8 @@ final class PipCompanion {
     private(set) var hops = 0
 
     @ObservationIgnored private let habit: (UUID) -> Habit?
+    /// What Pip goes back to after a reaction.
+    @ObservationIgnored private var resting = PipMood.waving
     @ObservationIgnored private var settling: Task<Void, Never>?
     @ObservationIgnored private var tickles = 0
     @ObservationIgnored private var lookingAt: UUID?
@@ -45,7 +47,17 @@ final class PipCompanion {
             show(.celebrating, PipDialogue.done(habit), for: .seconds(2.6))
         case .habitCompletionUndone:
             show(.calm, PipDialogue.undone, for: .seconds(1.6))
-        case .habitStarted, .habitCreated, .habitUpdated, .habitDeleted, .habitsSynced:
+        case .habitStarted(_, let kind):
+            // Then keeps the user company, without fuss.
+            if kind == .twoMinute { resting = .calm }
+            // Starting something else must not cut a celebration short either.
+            guard mood != .celebrating else { return }
+            show(.starting, PipDialogue.starting, for: .seconds(2.2))
+        case .habitStartFinished(_, let didStep):
+            resting = .waving
+            guard mood != .celebrating else { return }
+            show(didStep ? .happy : .calm, didStep ? PipDialogue.begun : PipDialogue.stopped, for: .seconds(2.2))
+        case .habitCreated, .habitUpdated, .habitDeleted, .habitsSynced:
             break
         }
     }
@@ -53,10 +65,23 @@ final class PipCompanion {
     /// Talks about the habit in view. Coming back to the same one leaves the last
     /// thing Pip said in place.
     func look(at habit: Habit, isDone: Bool) {
+        settleDown()
         guard habit.id != lookingAt else { return }
         lookingAt = habit.id
         line = isDone ? PipDialogue.done(habit) : PipDialogue.invitation(habit)
     }
+
+    /// Suggests beginning with something small.
+    func offerStart() {
+        settleDown()
+        line = PipDialogue.offer
+    }
+
+    /// The offer was not for now, so back to other things.
+    func withdraw() { lookingAt = nil }
+
+    /// Halfway through the two minutes.
+    func encourage() { show(.happy, PipDialogue.halfway, for: .seconds(2)) }
 
     /// Greets a habit that was just made.
     func meet(_ habit: Habit) {
@@ -66,6 +91,7 @@ final class PipCompanion {
 
     /// There is nothing to do today.
     func rest() {
+        settleDown()
         lookingAt = nil
         line = PipDialogue.dayOff
     }
@@ -76,7 +102,13 @@ final class PipCompanion {
         show(.happy, PipDialogue.tickled(tickles), for: .seconds(1.8))
     }
 
-    /// Reacts, then goes back to waving. The line stays until there is a new one.
+    /// Nothing is being timed any more, however it ended.
+    private func settleDown() {
+        resting = .waving
+        if settling == nil { mood = resting }
+    }
+
+    /// Reacts, then goes back to resting. The line stays until there is a new one.
     private func show(_ mood: PipMood, _ line: String, for duration: Duration) {
         self.mood = mood
         self.line = line
@@ -85,8 +117,9 @@ final class PipCompanion {
         settling = Task { [weak self] in
             try? await Task.sleep(for: duration)
             guard !Task.isCancelled else { return }
-            self?.mood = .waving
-            self?.settling = nil
+            guard let self else { return }
+            self.mood = self.resting
+            self.settling = nil
         }
     }
 }

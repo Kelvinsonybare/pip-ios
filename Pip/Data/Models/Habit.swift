@@ -93,12 +93,34 @@ struct HabitEntry: Identifiable, Equatable, Sendable {
 
     var id: UUID { Self.id(habitID: habitID, day: day) }
 
-    /// The same habit and day give the same id on every device (a version 5 UUID),
-    /// so two phones that log the same day offline still mean the same row.
-    static func id(habitID: UUID, day: LocalDay) -> UUID {
+    static func id(habitID: UUID, day: LocalDay) -> UUID { habitID.id(for: day.description) }
+}
+
+/// The small first action that somebody chose for a habit themselves. Without one,
+/// Pip suggests something. Stored in `habit_start_actions`.
+struct HabitFirstStep: Identifiable, Equatable, Sendable {
+    let habitID: UUID
+    var title: String
+
+    /// A habit has at most one.
+    var id: UUID { Self.id(habitID: habitID) }
+
+    static func id(habitID: UUID) -> UUID { habitID.id(for: "first step") }
+
+    /// Mirrors the database's checks.
+    var isValid: Bool {
+        !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && title.unicodeScalars.count <= 120
+    }
+}
+
+private extension UUID {
+    /// The id of something that a habit has only one of. It is the same on every
+    /// device (a version 5 UUID), so two phones that add it offline still mean the
+    /// same row.
+    func id(for name: String) -> UUID {
         var hash = Insecure.SHA1()
-        withUnsafeBytes(of: habitID.uuid) { hash.update(bufferPointer: $0) }
-        hash.update(data: Data(day.description.utf8))
+        withUnsafeBytes(of: uuid) { hash.update(bufferPointer: $0) }
+        hash.update(data: Data(name.utf8))
         var bytes = Array(hash.finalize().prefix(16))
         bytes[6] = bytes[6] & 0x0F | 0x50
         bytes[8] = bytes[8] & 0x3F | 0x80
@@ -117,6 +139,7 @@ struct HabitStart: Identifiable, Equatable, Sendable {
     let habitID: UUID
     let kind: Kind
     let startedAt: Date
+    /// How long the timer ran; `nil` without one.
     var durationSeconds: Int?
     var completedStartAction: Bool
 }

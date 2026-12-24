@@ -7,6 +7,8 @@ enum AppEvent: Equatable, Sendable {
     case habitUpdated(habitID: UUID)
     case habitDeleted(habitID: UUID)
     case habitStarted(habitID: UUID, kind: HabitStart.Kind)
+    /// The small first step is over. Says nothing about the habit being done.
+    case habitStartFinished(habitID: UUID, completedStartAction: Bool)
     /// The amount changed without crossing the day's goal.
     case habitProgressed(habitID: UUID, day: LocalDay, value: Int)
     case habitCompleted(habitID: UUID, day: LocalDay)

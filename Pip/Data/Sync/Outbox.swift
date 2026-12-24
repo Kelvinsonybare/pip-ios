@@ -19,6 +19,10 @@ struct Outbox {
         try append(.starts, .insert, start.id, of: start.habitID, StartRow(start: start))
     }
 
+    func add(_ step: HabitFirstStep) throws {
+        try append(.firstSteps, .insert, step.id, of: step.habitID, FirstStepRow(step: step))
+    }
+
     func addDeletion(_ table: SyncTable, _ rowID: UUID, of habitID: UUID) throws {
         try append(table, .delete, rowID, of: habitID, nil as HabitRow?)
     }

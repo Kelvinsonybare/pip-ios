@@ -4,6 +4,7 @@ enum HabitRepositoryError: Error, Equatable {
     case invalidHabit
     case habitNotFound
     case startNotFound
+    case invalidFirstStep
 }
 
 /// The only way features read or change habits.
@@ -19,6 +20,11 @@ protocol HabitRepository {
     /// Sets how much was done on a day. Zero, or less, removes the entry.
     /// Setting the same value again changes nothing.
     func log(habitID: UUID, on day: LocalDay, value: Int) throws
+
+    /// Only the ones that people chose themselves.
+    func firstSteps() throws -> [HabitFirstStep]
+    /// `nil` goes back to what Pip suggests.
+    func setFirstStep(_ title: String?, habitID: UUID) throws
 
     func starts(habitID: UUID) throws -> [HabitStart]
     /// Records that the user began. Never completes the habit.

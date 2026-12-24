@@ -49,9 +49,11 @@ final class LocalHabitRepository: HabitRepository {
             FetchDescriptor<EntryRecord>(predicate: #Predicate { $0.habitID == habitID }))
         let starts = try context.fetch(
             FetchDescriptor<StartRecord>(predicate: #Predicate { $0.habitID == habitID }))
+        let step = try firstStepRecord(habitID)
         try commit(.habitDeleted(habitID: habitID)) {
             entries.forEach(context.delete)
             starts.forEach(context.delete)
+            if let step { context.delete(step) }
             context.delete(record)
             // The database removes the habit's history along with it.
             try outbox.addDeletion(.habits, habitID, of: habitID)
@@ -95,6 +97,27 @@ final class LocalHabitRepository: HabitRepository {
 
     // MARK: Starts
 
+    func firstSteps() throws -> [HabitFirstStep] {
+        try context.fetch(FetchDescriptor<FirstStepRecord>()).map { try $0.read() }
+    }
+
+    func setFirstStep(_ title: String?, habitID: UUID) throws {
+        _ = try habitRecord(habitID)
+        let record = try firstStepRecord(habitID)
+        guard title != record?.title else { return }
+        let step = title.map { HabitFirstStep(habitID: habitID, title: $0) }
+        guard step?.isValid ?? true else { throw HabitRepositoryError.invalidFirstStep }
+        try commit(.habitUpdated(habitID: habitID)) {
+            if let step {
+                if let record { record.write(step) } else { context.insert(FirstStepRecord(step)) }
+                try outbox.add(step)
+            } else if let record {
+                context.delete(record)
+                try outbox.addDeletion(.firstSteps, HabitFirstStep.id(habitID: habitID), of: habitID)
+            }
+        }
+    }
+
     func starts(habitID: UUID) throws -> [HabitStart] {
         try context.fetch(FetchDescriptor<StartRecord>(
             predicate: #Predicate { $0.habitID == habitID },
@@ -119,7 +142,7 @@ final class LocalHabitRepository: HabitRepository {
         guard let record = try context.fetch(
             FetchDescriptor<StartRecord>(predicate: #Predicate { $0.id == id })).first
         else { throw HabitRepositoryError.startNotFound }
-        try commit(nil) {
+        try commit(.habitStartFinished(habitID: record.habitID, completedStartAction: completedStartAction)) {
             record.durationSeconds = durationSeconds
             record.completedStartAction = completedStartAction
             try outbox.add(HabitStart(record: record))
@@ -129,7 +152,7 @@ final class LocalHabitRepository: HabitRepository {
     // MARK: Helpers
 
     /// Saves everything `changes` did, or none of it.
-    private func commit(_ event: AppEvent?, _ changes: () throws -> Void) throws {
+    private func commit(_ event: AppEvent, _ changes: () throws -> Void) throws {
         do {
             try changes()
             try context.save()
@@ -137,7 +160,7 @@ final class LocalHabitRepository: HabitRepository {
             context.rollback()
             throw error
         }
-        if let event { events.publish(event) }
+        events.publish(event)
     }
 
     private func habitRecord(_ id: UUID) throws -> HabitRecord {
@@ -145,6 +168,11 @@ final class LocalHabitRepository: HabitRepository {
             FetchDescriptor<HabitRecord>(predicate: #Predicate { $0.id == id })).first
         else { throw HabitRepositoryError.habitNotFound }
         return record
+    }
+
+    private func firstStepRecord(_ habitID: UUID) throws -> FirstStepRecord? {
+        try context.fetch(
+            FetchDescriptor<FirstStepRecord>(predicate: #Predicate { $0.habitID == habitID })).first
     }
 
     private func entryRecord(_ habitID: UUID, _ day: LocalDay) throws -> EntryRecord? {

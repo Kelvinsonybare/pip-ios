@@ -64,6 +64,21 @@ struct HabitDraftTests {
     }
 }
 
+struct FirstStepDraftTests {
+    @Test func isLeftToPipUntilItIsWritten() {
+        var draft = HabitDraft()
+        draft.name = "Read"
+        #expect(draft.suggestedFirstStep == "Read one page")
+        #expect(draft.chosenFirstStep == nil)
+        draft.firstStep = "  "
+        #expect(draft.chosenFirstStep == nil)
+        draft.firstStep = " Open the book "
+        #expect(draft.chosenFirstStep == "Open the book")
+        draft.firstStep = String(repeating: "a", count: 200)
+        #expect(draft.firstStep.count == 60)
+    }
+}
+
 @MainActor
 struct DayModelTests {
     private let model: DayModel

@@ -47,7 +47,7 @@ final class Reminders {
                 switch event {
                 case .habitCreated, .habitUpdated, .habitDeleted, .habitCompleted, .habitCompletionUndone, .habitsSynced:
                     self.refresh()
-                case .habitStarted, .habitProgressed:
+                case .habitStarted, .habitStartFinished, .habitProgressed:
                     break
                 }
             }

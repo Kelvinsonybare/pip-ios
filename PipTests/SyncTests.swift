@@ -58,17 +58,39 @@ struct SyncTests {
         try old.habits.create(habit)
         for value in 1...4 { try old.habits.log(habitID: habit.id, on: monday, value: value) }
         try old.habits.start(habitID: habit.id, kind: .twoMinute)
+        try old.habits.setFirstStep("Open the book", habitID: habit.id)
         #expect(backend.rows.isEmpty, "nothing leaves the phone before signing in")
         try await old.signIn()
         #expect(old.accounts.syncer.status == .saved)
-        #expect(backend.requests == 3, "one for each table")
+        #expect(backend.requests == 4, "one for each table")
 
         let new = try Phone(backend)
         try await new.signIn()
         #expect(try new.habits.habits() == [habit])
         #expect(try new.values(on: monday) == [4])
         #expect(try new.habits.starts(habitID: habit.id).count == 1)
+        #expect(try new.habits.firstSteps().map(\.title) == ["Open the book"])
         #expect(try new.store.pendingCount() == 0)
+    }
+
+    @Test func aFirstStepCanBeChangedAndRemovedEverywhere() async throws {
+        let habit = makeHabit()
+        let (first, second) = (try Phone(backend), try Phone(backend))
+        try first.habits.create(habit)
+        try first.habits.setFirstStep("Open the book", habitID: habit.id)
+        try await first.signIn()
+        try await second.signIn()
+        try second.habits.setFirstStep("Read one line", habitID: habit.id)
+        try await second.settle()
+        try await first.sync()
+        #expect(try first.habits.firstSteps().map(\.title) == ["Read one line"])
+
+        try first.habits.setFirstStep(nil, habitID: habit.id)
+        try await first.settle()
+        try await second.sync()
+        #expect(try second.habits.firstSteps().isEmpty)
+        #expect(try backend.stored().firstSteps.isEmpty)
+        #expect(second.accounts.syncer.status == .saved)
     }
 
     @Test func changesMadeOfflineArriveLater() async throws {
@@ -185,6 +207,7 @@ struct SyncTests {
         let again = makeHabit()
         let tuesday = monday.adding(days: 1)
         try new.habits.create(again)
+        try new.habits.setFirstStep("Open the book", habitID: again.id)
         try new.habits.create(makeHabit("Walk"))
         try new.habits.log(habitID: again.id, on: monday, value: 1)
         try new.habits.log(habitID: again.id, on: tuesday, value: 6)
@@ -194,6 +217,7 @@ struct SyncTests {
         #expect(try new.values(on: monday) == [4], "the higher count")
         #expect(try new.values(on: tuesday) == [6])
         #expect(try backend.stored().habits.count == 2)
+        #expect(try backend.stored().firstSteps.map(\.step) == [HabitFirstStep(habitID: habit.id, title: "Open the book")])
         #expect(try backend.stored().completions.allSatisfy { $0.entry.habitID == habit.id })
         #expect(new.accounts.syncer.status == .saved)
     }
@@ -289,6 +313,7 @@ struct SupabaseFormatTests {
         #expect(paused.goal == .once && paused.frequency == .daily && !paused.isActive)
         #expect(data.completions.first?.entry.value == 4)
         #expect(data.starts.first?.start.durationSeconds == 120)
+        #expect(data.firstSteps.first?.step.title == "Open the book")
     }
 
     @Test func sendsWhatSupabaseAccepts() throws {
@@ -306,6 +331,7 @@ struct SupabaseFormatTests {
         // Also proves that the id is worked out the same way everywhere.
         #expect(try text(rows: data.completions) == text(sent["completions"]))
         #expect(try text(rows: data.starts) == text(sent["starts"]))
+        #expect(try text(rows: data.firstSteps) == text(sent["start_actions"]))
     }
 
     @Test func tellsARefusedChangeFromATroubledServer() {

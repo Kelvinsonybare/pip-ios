@@ -52,6 +52,14 @@
         "duration_seconds": 120,
         "completed_start_action": true
       }
+    ],
+    "start_actions": [
+      {
+        "id": "1D2F97E6-2725-55FF-8165-8412D5F6FE53",
+        "habit_id": "A1000000-0000-4000-8000-000000000000",
+        "title": "Open the book",
+        "is_default": true
+      }
     ]
   },
   "received": {
@@ -106,6 +114,14 @@
         "started_at": "2026-01-05T20:10:00.5+00:00",
         "duration_seconds": 120,
         "completed_start_action": true
+      }
+    ],
+    "start_actions": [
+      {
+        "id": "1d2f97e6-2725-55ff-8165-8412d5f6fe53",
+        "habit_id": "a1000000-0000-4000-8000-000000000000",
+        "title": "Open the book",
+        "is_default": true
       }
     ]
   }

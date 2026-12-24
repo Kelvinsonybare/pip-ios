@@ -14,7 +14,8 @@ import urllib.error
 import urllib.request
 
 FIXTURE = json.loads((pathlib.Path(__file__).parent / "sync.json").read_text())
-TABLES = {"habits": "habits", "completions": "habit_completions", "starts": "habit_starts"}
+TABLES = {"habits": "habits", "completions": "habit_completions", "starts": "habit_starts",
+          "start_actions": "habit_start_actions"}
 
 
 def local_stack():
@@ -89,7 +90,7 @@ def main():
     expect((status, known(data)), (200, FIXTURE["received"]), "everything comes back")
 
     second, _ = sign_in(f"second-{stamp}@example.com")
-    empty = {"habits": [], "completions": [], "starts": []}
+    empty = {"habits": [], "completions": [], "starts": [], "start_actions": []}
     expect(fetch(second), (200, empty), "somebody else gets none of it")
     status, error = save(second, "habits", FIXTURE["sent"]["habits"])
     expect((status, error["code"]), (403, "42501"), "and cannot take over the rows")

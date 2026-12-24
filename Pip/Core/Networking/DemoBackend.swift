@@ -89,6 +89,7 @@ final class DemoBackend: AccountService, SyncRemote {
         guard table == .habits, let data = try? stored() else { return }
         for entry in data.completions.map(\.entry) where entry.habitID == id { rows[.entries]?[entry.id] = nil }
         for start in data.starts.map(\.start) where start.habitID == id { rows[.starts]?[start.id] = nil }
+        for step in data.firstSteps.map(\.step) where step.habitID == id { rows[.firstSteps]?[step.id] = nil }
     }
 
     func fetchAll() async throws -> AccountData {
@@ -103,7 +104,8 @@ final class DemoBackend: AccountService, SyncRemote {
             try (rows[table] ?? [:]).values.map { try SyncJSON.decoder.decode(Row.self, from: $0) }
         }
         return AccountData(
-            habits: try decode(.habits), completions: try decode(.entries), starts: try decode(.starts))
+            habits: try decode(.habits), completions: try decode(.entries), starts: try decode(.starts),
+            firstSteps: try decode(.firstSteps))
     }
 }
 #endif

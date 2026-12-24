@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(48);
+select plan(50);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('aaaaaaaa-0000-0000-0000-000000000000', 'a@example.com', '{"full_name": "Ada"}'),
@@ -91,6 +91,14 @@ select throws_ok($$insert into habit_categories (name, icon, is_default)
 select is_empty($$update habit_categories set name = 'Hacked' returning 1$$,
   'cannot edit built-in categories');
 
+-- The first step of somebody's own
+select lives_ok($$insert into habit_start_actions (habit_id, title, is_default)
+  values ('a1000000-0000-0000-0000-000000000000', 'Open the book', true)$$, 'a habit can have its own first step');
+insert into habit_start_actions (habit_id, title)
+  values ('a1000000-0000-0000-0000-000000000000', 'Read one line');
+select throws_ok($$insert into habit_start_actions (habit_id, title, is_default)
+  values ('a1000000-0000-0000-0000-000000000000', 'Read one word', true)$$, '23505', null, 'but only one to begin with');
+
 -- Syncing
 prepare send_completion(numeric) as
   insert into habit_completions (id, habit_id, scheduled_date, value)
@@ -100,7 +108,7 @@ execute send_completion(1);
 select lives_ok('execute send_completion(3)', 'the same row can be sent twice');
 select results_eq($$
   select key, jsonb_array_length(value) from jsonb_each(my_habit_data()) order by key
-$$, $$values ('completions', 2), ('habits', 4), ('starts', 1)$$, 'everything arrives in one answer');
+$$, $$values ('completions', 2), ('habits', 4), ('start_actions', 1), ('starts', 1)$$, 'everything arrives in one answer');
 select is(
   (select c ->> 'value' from jsonb_array_elements(my_habit_data() -> 'completions') as c
    where c ->> 'scheduled_date' = '2026-01-04'), '3', 'with the latest value');
@@ -123,7 +131,7 @@ select throws_ok($$
   values ('a1000000-0000-0000-0000-000000000000', '2026-01-03')
 $$, '23503', null, 'cannot attach a completion to someone else''s habit');
 
-select is(my_habit_data(), '{"habits": [], "completions": [], "starts": []}'::jsonb,
+select is(my_habit_data(), '{"habits": [], "completions": [], "starts": [], "start_actions": []}'::jsonb,
   'and gets none of it when syncing');
 
 -- Deleting an account

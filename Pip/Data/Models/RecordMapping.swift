@@ -65,6 +65,16 @@ extension StartRecord: MappedRecord {
     func read() throws -> HabitStart { try HabitStart(record: self) }
 }
 
+extension FirstStepRecord: MappedRecord {
+    func write(_ step: HabitFirstStep) {
+        if id != step.id { id = step.id }
+        habitID = step.habitID
+        title = step.title
+    }
+
+    func read() throws -> HabitFirstStep { HabitFirstStep(habitID: habitID, title: title) }
+}
+
 extension Habit {
     init(record: HabitRecord) throws {
         let config = HabitFrequency.Config(

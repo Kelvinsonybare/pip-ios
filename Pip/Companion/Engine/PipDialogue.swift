@@ -3,6 +3,11 @@ enum PipDialogue {
     static let undone = "No problem"
     static let met = "Ooh, a new one"
     static let dayOff = "Just us today"
+    static let offer = "Let's make it tiny"
+    static let starting = "Here we go!"
+    static let halfway = "Look at you go"
+    static let begun = "The hard bit's done"
+    static let stopped = "Trying counts"
     static let motto = "A little is still a lot"
 
     static func invitation(_ habit: Habit) -> String {

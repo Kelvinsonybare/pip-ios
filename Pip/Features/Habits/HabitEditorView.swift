@@ -8,7 +8,8 @@ struct HabitEditorView: View {
     /// Where Pip can stand.
     let gapChanged: (CGRect) -> Void
     let close: () -> Void
-    let save: (Habit) -> Void
+    /// With the first step they chose, if they did.
+    let save: (Habit, String?) -> Void
     let delete: (Habit) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -19,8 +20,8 @@ struct HabitEditorView: View {
     @FocusState private var isTyping: Bool
 
     init(
-        habit: Habit?, today: LocalDay, remindersAreOff: Bool, gapChanged: @escaping (CGRect) -> Void,
-        close: @escaping () -> Void, save: @escaping (Habit) -> Void, delete: @escaping (Habit) -> Void
+        habit: Habit?, firstStep: String?, today: LocalDay, remindersAreOff: Bool, gapChanged: @escaping (CGRect) -> Void,
+        close: @escaping () -> Void, save: @escaping (Habit, String?) -> Void, delete: @escaping (Habit) -> Void
     ) {
         self.today = today
         self.remindersAreOff = remindersAreOff
@@ -28,7 +29,7 @@ struct HabitEditorView: View {
         self.close = close
         self.save = save
         self.delete = delete
-        _draft = State(initialValue: HabitDraft(habit))
+        _draft = State(initialValue: HabitDraft(habit, firstStep: firstStep))
     }
 
     private var theme: HabitTheme { HabitTheme(category: draft.category) }
@@ -53,6 +54,7 @@ struct HabitEditorView: View {
                     amount
                     measures
                 }
+                firstStep
                 days
                 reminder
                 VStack(spacing: PipSpacing.xSmall) {
@@ -164,6 +166,26 @@ struct HabitEditorView: View {
         ) { draft.choose($0) }
     }
 
+    private var firstStep: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: PipSpacing.medium))
+        return layout {
+            Text("First step")
+                .font(PipTypography.button)
+                .foregroundStyle(PipColor.ink)
+                .accessibilityHidden(true)
+            TextField(
+                "First step", text: $draft.firstStep,
+                prompt: Text(draft.suggestedFirstStep).foregroundStyle(PipColor.inkSoft)
+            )
+            .font(PipTypography.body)
+            .foregroundStyle(PipColor.ink)
+            .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
+            .submitLabel(.done)
+            .frame(minHeight: 46)
+        }
+    }
+
     // MARK: When
 
     private var days: some View {
@@ -230,7 +252,7 @@ struct HabitEditorView: View {
     @ViewBuilder private var buttons: some View {
         let habit = draft.habit(today: today)
         CapsuleButton(title: draft.original == nil ? "Add habit" : "Save") {
-            if let habit { save(habit) }
+            if let habit { save(habit, draft.chosenFirstStep) }
         }
         .disabled(habit == nil)
         if let original = draft.original {
@@ -238,7 +260,7 @@ struct HabitEditorView: View {
                 QuietButton(title: original.isActive ? "Pause" : "Resume") {
                     guard var habit else { return }
                     habit.isActive.toggle()
-                    save(habit)
+                    save(habit, draft.chosenFirstStep)
                 }
                 .disabled(habit == nil)
                 QuietButton(title: "Delete") { isDeleting = true }

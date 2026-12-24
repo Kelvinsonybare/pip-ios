@@ -83,7 +83,10 @@ final class SyncStore {
                 let local = try record.read()
                 guard let index = candidates.firstIndex(where: { $0.isSameHabit(as: local) }) else { continue }
                 replaced += try operations(of: record.id)
-                try join(record, to: candidates.remove(at: index), data.completions.map(\.entry))
+                let habit = candidates.remove(at: index)
+                try join(
+                    record, to: habit, data.completions.map(\.entry),
+                    hasFirstStep: data.firstSteps.contains { $0.step.habitID == habit.id })
             }
             // Only now, so that no new operation reuses the number of an old one.
             replaced.forEach(context.delete)
@@ -92,7 +95,9 @@ final class SyncStore {
         }
     }
 
-    private func join(_ record: HabitRecord, to remote: Habit, _ remoteEntries: [HabitEntry]) throws {
+    private func join(
+        _ record: HabitRecord, to remote: Habit, _ remoteEntries: [HabitEntry], hasFirstStep: Bool
+    ) throws {
         let oldID = record.id
         record.write(remote)
         let known = Dictionary(remoteEntries.map { ($0.id, $0.value) }, uniquingKeysWith: max)
@@ -117,6 +122,16 @@ final class SyncStore {
             start.write(new)
             try outbox.add(new)
         }
+        for step in try context.fetch(
+            FetchDescriptor<FirstStepRecord>(predicate: #Predicate { $0.habitID == oldID })) {
+            if hasFirstStep {
+                context.delete(step)
+            } else {
+                let new = HabitFirstStep(habitID: remote.id, title: step.title)
+                step.write(new)
+                try outbox.add(new)
+            }
+        }
     }
 
     private func operations(of habitID: UUID) throws -> [PendingOperation] {
@@ -129,6 +144,7 @@ final class SyncStore {
             for habit in try context.fetch(FetchDescriptor<HabitRecord>()) { context.delete(habit) }
             for entry in try context.fetch(FetchDescriptor<EntryRecord>()) { context.delete(entry) }
             for start in try context.fetch(FetchDescriptor<StartRecord>()) { context.delete(start) }
+            for step in try context.fetch(FetchDescriptor<FirstStepRecord>()) { context.delete(step) }
             for operation in try context.fetch(FetchDescriptor<PendingOperation>()) { context.delete(operation) }
             for account in try context.fetch(FetchDescriptor<AccountRecord>()) { context.delete(account) }
         }
@@ -156,7 +172,10 @@ final class SyncStore {
         let startsChanged = try reconcile(
             StartRecord.self, with: data.starts.map(\.start).filter { habits.contains($0.habitID) },
             keeping: unsent, where: { habits.contains($0.habitID) })
-        return habitsChanged || entriesChanged || startsChanged
+        let stepsChanged = try reconcile(
+            FirstStepRecord.self, with: data.firstSteps.map(\.step).filter { habits.contains($0.habitID) },
+            keeping: unsent, where: { habits.contains($0.habitID) })
+        return habitsChanged || entriesChanged || startsChanged || stepsChanged
     }
 
     private func reconcile<Record: MappedRecord>(

@@ -11,7 +11,7 @@ enum PipSchemaV1: VersionedSchema {
     static var models: [any PersistentModel.Type] {
         [
             HabitRecord.self, EntryRecord.self, StartRecord.self, PendingOperation.self,
-            AccountRecord.self,
+            AccountRecord.self, FirstStepRecord.self,
         ]
     }
 
@@ -89,6 +89,19 @@ enum PipSchemaV1: VersionedSchema {
         }
     }
 
+    @Model
+    final class FirstStepRecord {
+        @Attribute(.unique) var id: UUID
+        var habitID: UUID
+        var title: String
+
+        init(_ step: HabitFirstStep) {
+            id = step.id
+            habitID = step.habitID
+            title = step.title
+        }
+    }
+
     /// A change waiting to be sent to Supabase, stored in the same save as the
     /// change itself so that neither can exist without the other.
     @Model
@@ -133,6 +146,7 @@ enum PipSchemaV1: VersionedSchema {
 typealias HabitRecord = PipSchemaV1.HabitRecord
 typealias EntryRecord = PipSchemaV1.EntryRecord
 typealias StartRecord = PipSchemaV1.StartRecord
+typealias FirstStepRecord = PipSchemaV1.FirstStepRecord
 typealias PendingOperation = PipSchemaV1.PendingOperation
 typealias AccountRecord = PipSchemaV1.AccountRecord
 
@@ -140,6 +154,7 @@ enum SyncTable: String, CaseIterable, Sendable {
     case habits
     case entries = "habit_completions"
     case starts = "habit_starts"
+    case firstSteps = "habit_start_actions"
 }
 
 enum SyncKind: String, Sendable {

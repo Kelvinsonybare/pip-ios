@@ -3,7 +3,7 @@ import SwiftUI
 /// The whole app is one scene with Pip in it. Screens change around them; Pip
 /// is never replaced, only moved.
 struct RootView: View {
-    enum Stage { case welcome, choose, signIn, home, pool, account, habits, edit }
+    enum Stage { case welcome, choose, signIn, home, start, pool, account, habits, edit }
 
     @State private var model: DayModel
     @State private var companion: PipCompanion
@@ -12,6 +12,8 @@ struct RootView: View {
     /// The screen that `gap` was last measured on.
     @State private var gapStage: Stage?
     @State private var chosen: [HabitSuggestion] = []
+    /// The habit that is being started.
+    @State private var starting: Habit?
     /// The habit in the editor; `nil` for a new one.
     @State private var editing: Habit?
     /// Where the editor was opened, and where it goes back to.
@@ -95,10 +97,24 @@ struct RootView: View {
             case .home:
                 HomeView(
                     model: model, companion: companion, gapChanged: move(to:), open: { go(.pool) },
+                    start: {
+                        starting = model.focus
+                        go(.start)
+                    },
                     openAccount: accounts.map { accounts in
                         { go(accounts.phase == .guest ? .signIn : .account) }
                     },
                     openHabits: { go(.habits) }, addHabit: { edit(nil) })
+            case .start:
+                if let starting {
+                    StartView(
+                        habit: starting, model: model, companion: companion, gapChanged: move(to:),
+                        close: { go(.home) }
+                    ) {
+                        // Midnight may have passed meanwhile.
+                        go(model.focusID == starting.id ? .pool : .home)
+                    }
+                }
             case .pool:
                 if let habit = model.focus {
                     PoolView(
@@ -110,7 +126,7 @@ struct RootView: View {
                     habits: model.all, gapChanged: move(to:), close: { go(.home) }, open: { edit($0) }, add: { edit(nil) })
             case .edit:
                 HabitEditorView(
-                    habit: editing, today: model.today, remindersAreOff: reminders.isDenied, gapChanged: move(to:),
+                    habit: editing, firstStep: editing.flatMap(model.chosenFirstStep), today: model.today, remindersAreOff: reminders.isDenied, gapChanged: move(to:),
                     close: { go(editorOrigin) }, save: save, delete: delete)
             case .account:
                 if let accounts {
@@ -147,8 +163,8 @@ struct RootView: View {
         go(.edit)
     }
 
-    private func save(_ habit: Habit) {
-        guard model.save(habit) else { return }
+    private func save(_ habit: Habit, firstStep: String?) {
+        guard model.save(habit, firstStep: firstStep) else { return }
         // When starting out, what was picked on the screen before comes along.
         if editorOrigin == .choose { addChosen() }
         let isToday = model.focusID == habit.id
@@ -170,8 +186,8 @@ struct RootView: View {
         let ids = reminders.opened
         guard !ids.isEmpty else { return }
         reminders.opened = []
-        // Not at the cost of something half written.
-        guard stage != .edit && stage != .signIn else { return }
+        // Not at the cost of something half written, or just begun.
+        guard stage != .edit && stage != .signIn && stage != .start else { return }
         model.refresh()
         let habits = model.habits.filter { ids.contains($0.id) }
         guard let habit = habits.first(where: { !model.isDone($0) }) ?? habits.first else { return }
@@ -188,6 +204,10 @@ struct RootView: View {
         case .edit:
             // Deleted on another device while it was open here.
             if let editing, !model.all.contains(where: { $0.id == editing.id }) {
+                go(model.all.isEmpty ? .choose : .home)
+            }
+        case .start:
+            if let starting, !model.all.contains(where: { $0.id == starting.id }) {
                 go(model.all.isEmpty ? .choose : .home)
             }
         case .signIn, .account: break
@@ -234,7 +254,7 @@ struct RootView: View {
         switch stage {
         case .welcome:
             return Placement(width: size.width * 1.72, putting: PipArt.eyes, at: size.height * 0.42, x: middle)
-        case .choose, .signIn, .home, .account, .habits, .edit:
+        case .choose, .signIn, .home, .start, .account, .habits, .edit:
             // As large as the gap allows, looking over the panel's edge.
             let room = gap.height > 0 ? gap : CGRect(x: 0, y: size.height * 0.18, width: size.width, height: size.height * 0.3)
             let fitted = (room.height - 6) / (PipArt.top - PipArt.waist) * PipArt.width

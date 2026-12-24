@@ -20,6 +20,8 @@ final class DayModel {
     var saveFailed = false
 
     private var values: [UUID: [LocalDay: Int]] = [:]
+    /// The ones that were chosen, not suggested.
+    private var firstSteps: [UUID: String] = [:]
     @ObservationIgnored private let repository: any HabitRepository
 
     init(repository: any HabitRepository, today: LocalDay = LocalDay(.now)) {
@@ -46,6 +48,11 @@ final class DayModel {
         min(Double(value(habit)) / Double(habit.goal.target), 1)
     }
 
+    /// A small way to begin.
+    func firstStep(of habit: Habit) -> StartAction { .of(habit, chosen: firstSteps[habit.id]) }
+    /// `nil` when Pip suggests it.
+    func chosenFirstStep(of habit: Habit) -> String? { firstSteps[habit.id] }
+
     func week(of habit: Habit) -> [DayValue] {
         (-6...0).map { offset in
             let day = today.adding(days: offset)
@@ -59,6 +66,7 @@ final class DayModel {
         attempt {
             all = try repository.habits()
             habits = all.filter { $0.isScheduled(on: today) }
+            firstSteps = Dictionary(uniqueKeysWithValues: try repository.firstSteps().map { ($0.habitID, $0.title) })
             values = [:]
             for entry in try repository.entries(from: today.adding(days: -6), through: today) {
                 values[entry.habitID, default: [:]][entry.day] = entry.value
@@ -86,19 +94,19 @@ final class DayModel {
     }
 
     /// Adds or changes a habit, and shows it if it is for today.
+    /// - Parameter firstStep: `nil` leaves it to Pip.
     /// - Returns: whether it was saved.
-    func save(_ habit: Habit) -> Bool {
+    func save(_ habit: Habit, firstStep: String? = nil) -> Bool {
         let isSaved = attempt {
             if all.contains(where: { $0.id == habit.id }) {
                 try repository.update(habit)
             } else {
                 try repository.create(habit)
             }
+            try repository.setFirstStep(firstStep, habitID: habit.id)
         }
-        if isSaved {
-            load()
-            select(habit.id)
-        }
+        load()
+        if isSaved { select(habit.id) }
         return isSaved
     }
 
@@ -112,6 +120,25 @@ final class DayModel {
     func select(_ id: UUID) {
         if habits.contains(where: { $0.id == id }) { focusID = id }
     }
+
+    // MARK: Starting
+
+    /// Records that the habit was begun, which never completes it.
+    func begin(_ habit: Habit, _ kind: HabitStart.Kind) -> HabitStart? {
+        var start: HabitStart?
+        attempt { start = try repository.start(habitID: habit.id, kind: kind) }
+        return start
+    }
+
+    /// - Returns: whether it was saved.
+    func finish(_ start: HabitStart, seconds: Int?, didStep: Bool) -> Bool {
+        attempt { try repository.finishStart(id: start.id, durationSeconds: seconds, completedStartAction: didStep) }
+    }
+
+    // MARK: Doing
+
+    /// All of it, in one go.
+    func complete(_ habit: Habit) { change(habit, by: max(habit.goal.target - value(habit), 0)) }
 
     func addStep(to habit: Habit) { change(habit, by: habit.goal.step) }
     func removeStep(from habit: Habit) { change(habit, by: -habit.goal.step) }

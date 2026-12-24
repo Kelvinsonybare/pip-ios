@@ -34,6 +34,8 @@ struct HabitDraft: Equatable {
     var name = "" { didSet { name = Self.limited(name, to: 80) } }
     var category = HabitCategory.all[0]
     var customUnit = "" { didSet { customUnit = Self.limited(customUnit, to: 24) } }
+    /// Empty leaves it to Pip.
+    var firstStep = "" { didSet { firstStep = Self.limited(firstStep, to: 60) } }
     var frequency = HabitFrequency.daily
     /// Kept while `isReminding` is off, so that turning it on again restores it.
     var reminderTime = TimeOfDay(hour: 9, minute: 0)
@@ -43,8 +45,9 @@ struct HabitDraft: Equatable {
     /// The habit being changed.
     let original: Habit?
 
-    init(_ habit: Habit? = nil) {
+    init(_ habit: Habit? = nil, firstStep: String? = nil) {
         original = habit
+        self.firstStep = firstStep ?? ""
         guard let habit else { return }
         name = habit.name
         category = habit.category
@@ -98,6 +101,17 @@ struct HabitDraft: Equatable {
         case .unit(let unit): .amount(target, unit: unit)
         case .custom: .amount(target, unit: customUnit.trimmingCharacters(in: .whitespacesAndNewlines))
         }
+    }
+
+    // MARK: First step
+
+    /// What Pip would suggest for the habit as it is now.
+    var suggestedFirstStep: String { StartAction.suggestion(name: name, goal: goal).title }
+
+    /// `nil` when it is left to Pip.
+    var chosenFirstStep: String? {
+        let step = firstStep.trimmingCharacters(in: .whitespacesAndNewlines)
+        return step.isEmpty ? nil : step
     }
 
     // MARK: Days
