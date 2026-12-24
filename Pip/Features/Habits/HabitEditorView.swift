@@ -190,19 +190,19 @@ struct HabitEditorView: View {
 
     private var reminder: some View {
         VStack(alignment: .leading, spacing: 0) {
-            let layout = typeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
-            layout {
-                Toggle("Remind me", isOn: $draft.isReminding)
+            HStack(spacing: PipSpacing.small) {
+                Text("Remind me")
                     .font(PipTypography.button)
                     .foregroundStyle(PipColor.ink)
+                    .accessibilityHidden(true)
+                Spacer(minLength: 0)
+                if draft.isReminding && !typeSize.isAccessibilitySize { timePicker }
+                Toggle("Remind me", isOn: $draft.isReminding)
+                    .labelsHidden()
                     .tint(theme.strong)
-                if draft.isReminding {
-                    DatePicker("Time", selection: time, displayedComponents: .hourAndMinute)
-                        .labelsHidden()
-                }
             }
             .frame(minHeight: 46)
+            if draft.isReminding && typeSize.isAccessibilitySize { timePicker }
             if draft.isReminding && remindersAreOff {
                 Button {
                     if let settings = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(settings) }
@@ -219,8 +219,10 @@ struct HabitEditorView: View {
         }
     }
 
-    private var time: Binding<Date> {
-        Binding { draft.reminderTime.date } set: { draft.reminderTime = TimeOfDay($0) }
+    private var timePicker: some View {
+        let time = Binding { draft.reminderTime.date } set: { draft.reminderTime = TimeOfDay($0) }
+        return DatePicker("Time", selection: time, displayedComponents: .hourAndMinute)
+            .labelsHidden()
     }
 
     // MARK: Done

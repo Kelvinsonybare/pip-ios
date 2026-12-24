@@ -112,7 +112,10 @@ final class PipUITests: XCTestCase {
         XCTAssert(app.staticTexts["target"].waitForExistence(timeout: patience))
         app.buttons["Less"].tap()
         XCTAssertEqual(app.staticTexts["target"].label, "9")
-        app.switches["Remind me"].switches.firstMatch.tap()
+        let reminder = app.switches["Remind me"]
+        // iOS may wrap the switch itself in one for the whole row.
+        (reminder.switches.firstMatch.exists ? reminder.switches.firstMatch : reminder).tap()
+        XCTAssert(app.datePickers.firstMatch.waitForExistence(timeout: patience), "a time to choose")
         picture("21-new-habit")
         app.buttons["Add habit"].tap()
 

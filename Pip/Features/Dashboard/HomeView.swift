@@ -195,6 +195,10 @@ struct HomeView: View {
             HStack(spacing: 12) {
                 ForEach(others) { tile($0) }
                 newTile
+                // Always a third of the width each.
+                ForEach(others.count..<2, id: \.self) { _ in
+                    Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
+                }
             }
         }
     }
