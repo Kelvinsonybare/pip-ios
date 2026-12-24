@@ -74,8 +74,14 @@ struct HabitDraft: Equatable {
         }
     }
 
-    mutating func raiseTarget() { target = Self.targets.first { $0 > target } ?? target }
-    mutating func lowerTarget() { target = Self.targets.last { $0 < target } ?? target }
+    mutating func raiseTarget() {
+        if canRaise { target = Self.targets.first { $0 > target } ?? target }
+    }
+
+    mutating func lowerTarget() {
+        if canLower { target = Self.targets.last { $0 < target } ?? target }
+    }
+
     /// Once is once.
     var canRaise: Bool { measure != .once && target < Self.targets.last! }
     var canLower: Bool { measure != .once && target > 1 }

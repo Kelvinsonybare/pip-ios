@@ -26,10 +26,27 @@ struct PageLayout<Header: View, Gap: View, Panel: View>: View {
                         }
                 }
                 .frame(minHeight: screen.size.height)
+                .overlay(alignment: .top) { statusBarBackground(screen) }
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollIndicators(.hidden)
         }
+    }
+
+    /// Keeps the text from running through the clock once the page is scrolled.
+    private func statusBarBackground(_ screen: GeometryProxy) -> some View {
+        let height = screen.safeAreaInsets.top
+        let start = screen.frame(in: .global).minY
+        return PipColor.background
+            .frame(height: height)
+            .visualEffect { view, place in
+                let scrolled = start - place.frame(in: .global).minY
+                return view
+                    .offset(y: scrolled - height)
+                    .opacity(scrolled > 1 ? 1 : 0)
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 
