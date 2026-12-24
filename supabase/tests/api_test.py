@@ -53,8 +53,8 @@ def sign_in(email):
         time.sleep(0.5)
     text = call("GET", f"{MAIL}/api/v1/message/{messages[0]['ID']}")[1]["Text"]
     codes = re.findall(r"\b\d{6}\b", text)
-    expect(len(codes), 1, "the email contains one code")
-    assert "http" not in text, "the email should have no link"
+    assert len(codes) == 1 and "http" not in text, f"the email should have one code and no link:\n{text}"
+    print("ok - the email contains a code")
     wrong = "000000" if codes[0] != "000000" else "111111"
     status, answer = call("POST", f"{API}/auth/v1/verify", {"email": email, "token": wrong, "type": "email"})
     expect((status, answer.get("error_code")), (403, "otp_expired"), "a wrong code is refused")
