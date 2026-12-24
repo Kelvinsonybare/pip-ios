@@ -37,6 +37,7 @@
 			children = (
 				504950000000000000000004 /* Pip.app */,
 				504950000000000000000005 /* PipTests.xctest */,
+				504950000000000000000040 /* PipUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -46,6 +47,7 @@
 			children = (
 				504950000000000000000006 /* Pip */,
 				504950000000000000000007 /* PipTests */,
+				504950000000000000000041 /* PipUITests */,
 				504950000000000000000008 /* Config */,
 				504950000000000000000003 /* Products */,
 			);
@@ -148,6 +150,9 @@
 					50495000000000000000000B = {
 						TestTargetID = 50495000000000000000000A;
 					};
+					504950000000000000000042 = {
+						TestTargetID = 50495000000000000000000A;
+					};
 				};
 			};
 			buildConfigurationList = 504950000000000000000017;
@@ -168,6 +173,7 @@
 			targets = (
 				50495000000000000000000A /* Pip */,
 				50495000000000000000000B /* PipTests */,
+				504950000000000000000042 /* PipUITests */,
 			);
 		};
 		504950000000000000000014 /* supabase-swift */ = {
@@ -222,6 +228,8 @@
 		504950000000000000000018 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOLS = YES;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
@@ -241,6 +249,8 @@
 		504950000000000000000019 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOLS = YES;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
@@ -304,6 +314,93 @@
 			buildConfigurations = (
 				50495000000000000000001A /* Debug */,
 				50495000000000000000001B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		504950000000000000000040 /* PipUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PipUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		504950000000000000000041 /* PipUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = PipUITests; sourceTree = "<group>"; };
+		504950000000000000000046 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504950000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 50495000000000000000000A;
+			remoteInfo = Pip;
+		};
+		504950000000000000000047 = {
+			isa = PBXTargetDependency;
+			target = 50495000000000000000000A /* Pip */;
+			targetProxy = 504950000000000000000046;
+		};
+		504950000000000000000043 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		504950000000000000000044 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		504950000000000000000045 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		504950000000000000000042 /* PipUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 50495000000000000000004A;
+			buildPhases = (
+				504950000000000000000043,
+				504950000000000000000044,
+				504950000000000000000045,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				504950000000000000000047,
+			);
+			fileSystemSynchronizedGroups = (
+				504950000000000000000041 /* PipUITests */,
+			);
+			name = PipUITests;
+			productName = PipUITests;
+			productReference = 504950000000000000000040;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		504950000000000000000048 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.kelvinsonybare.pip.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = Pip;
+			};
+			name = Debug;
+		};
+		504950000000000000000049 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.kelvinsonybare.pip.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = Pip;
+			};
+			name = Release;
+		};
+		50495000000000000000004A = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				504950000000000000000048 /* Debug */,
+				504950000000000000000049 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

@@ -1,0 +1,15 @@
+{
+  "images": [
+    {
+      "filename": "pip-arm.png",
+      "idiom": "universal"
+    }
+  ],
+  "properties": {
+    "compression-type": "lossy"
+  },
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}

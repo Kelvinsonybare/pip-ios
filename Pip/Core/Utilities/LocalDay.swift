@@ -35,6 +35,12 @@ struct LocalDay: Hashable, Sendable {
         return Weekday(rawValue: (Self.utc.component(.weekday, from: date) + 5) % 7 + 1)!
     }
 
+    func adding(days: Int) -> LocalDay {
+        // Out-of-range days roll over into the neighbouring month.
+        let date = Self.utc.date(from: DateComponents(year: year, month: month, day: day + days))!
+        return LocalDay(date, in: .gmt)
+    }
+
     // Always Gregorian, whatever calendar the device displays.
     private static func calendar(_ timeZone: TimeZone) -> Calendar {
         var calendar = Calendar(identifier: .gregorian)

@@ -1,13 +1,12 @@
 import Foundation
 
-/// Quantity and duration tracking arrive in Phase 2; the database already
-/// allows for them.
 struct Habit: Identifiable, Equatable, Sendable {
     let id: UUID
     var name: String
     var details: String?
     var category: String
     var icon: String
+    var goal: HabitGoal
     var frequency: HabitFrequency
     /// `HH:mm`, in whatever time zone the user is in.
     var reminderTime: String?
@@ -18,7 +17,7 @@ struct Habit: Identifiable, Equatable, Sendable {
 
     init(
         id: UUID = UUID(), name: String, details: String? = nil, category: String, icon: String,
-        frequency: HabitFrequency = .daily, reminderTime: String? = nil, startDate: LocalDay,
+        goal: HabitGoal = .once, frequency: HabitFrequency = .daily, reminderTime: String? = nil, startDate: LocalDay,
         isActive: Bool = true, createdAt: Date = .now
     ) {
         self.id = id
@@ -26,6 +25,7 @@ struct Habit: Identifiable, Equatable, Sendable {
         self.details = details
         self.category = category
         self.icon = icon
+        self.goal = goal
         self.frequency = frequency
         self.reminderTime = reminderTime
         self.startDate = startDate
@@ -48,7 +48,7 @@ struct Habit: Identifiable, Equatable, Sendable {
             && (1...64).contains(icon.unicodeScalars.count)
             && (details?.unicodeScalars.count ?? 0) <= 500
             && (reminderTime.map(Self.isTime) ?? true)
-            && frequency.isValid
+            && goal.isValid && frequency.isValid
     }
 
     private static func isTime(_ string: String) -> Bool {
@@ -56,11 +56,44 @@ struct Habit: Identifiable, Equatable, Sendable {
     }
 }
 
-struct HabitCompletion: Identifiable, Equatable, Sendable {
+/// What it takes to finish a habit for the day.
+enum HabitGoal: Hashable, Sendable {
+    case once
+    case amount(Int, unit: String)
+
+    var target: Int {
+        switch self {
+        case .once: 1
+        case .amount(let target, _): target
+        }
+    }
+
+    /// How much one tap adds: 1 glass, but 500 steps.
+    var step: Int {
+        guard target > 12 else { return 1 }
+        let steps = [1, 5, 10, 25, 50, 100, 250, 500, 1_000, 2_500, 5_000]
+        return steps.first { $0 * 8 >= target } ?? 10_000
+    }
+
+    /// Mirrors the database's checks.
+    var isValid: Bool {
+        switch self {
+        case .once: true
+        case .amount(let target, let unit):
+            target > 0 && (1...24).contains(unit.unicodeScalars.count)
+                && !unit.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+    }
+}
+
+/// How much of a habit was done on one day. Stored in `habit_completions`.
+struct HabitEntry: Identifiable, Equatable, Sendable {
     let id: UUID
     let habitID: UUID
     let day: LocalDay
-    let completedAt: Date
+    var value: Int
+    /// When the value last changed.
+    var loggedAt: Date
 }
 
 /// Beginning a habit. Never counts as completing it.

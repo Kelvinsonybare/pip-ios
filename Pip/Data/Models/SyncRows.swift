@@ -15,6 +15,9 @@ struct HabitRow: Encodable {
         case frequencyConfig = "frequency_config"
         case reminderTime = "reminder_time"
         case startDate = "start_date"
+        case trackingType = "tracking_type"
+        case targetValue = "target_value"
+        case unit
         case isActive = "is_active"
         case createdAt = "created_at"
     }
@@ -28,6 +31,16 @@ struct HabitRow: Encodable {
         try row.encode(habit.icon, forKey: .icon)
         try row.encode(habit.frequency.type, forKey: .frequencyType)
         try row.encode(habit.frequency.config, forKey: .frequencyConfig)
+        switch habit.goal {
+        case .once:
+            try row.encode("simple", forKey: .trackingType)
+            try row.encodeNil(forKey: .targetValue)
+            try row.encodeNil(forKey: .unit)
+        case .amount(let target, let unit):
+            try row.encode("quantity", forKey: .trackingType)
+            try row.encode(target, forKey: .targetValue)
+            try row.encode(unit, forKey: .unit)
+        }
         try row.encode(habit.reminderTime, forKey: .reminderTime)
         try row.encode(habit.startDate, forKey: .startDate)
         try row.encode(habit.isActive, forKey: .isActive)
@@ -35,22 +48,24 @@ struct HabitRow: Encodable {
     }
 }
 
-struct CompletionRow: Encodable {
-    let completion: HabitCompletion
+struct EntryRow: Encodable {
+    let entry: HabitEntry
 
     enum CodingKeys: String, CodingKey {
         case id
         case habitID = "habit_id"
         case day = "scheduled_date"
-        case completedAt = "completed_at"
+        case value
+        case loggedAt = "completed_at"
     }
 
     func encode(to encoder: any Encoder) throws {
         var row = encoder.container(keyedBy: CodingKeys.self)
-        try row.encode(completion.id, forKey: .id)
-        try row.encode(completion.habitID, forKey: .habitID)
-        try row.encode(completion.day, forKey: .day)
-        try row.encode(completion.completedAt, forKey: .completedAt)
+        try row.encode(entry.id, forKey: .id)
+        try row.encode(entry.habitID, forKey: .habitID)
+        try row.encode(entry.day, forKey: .day)
+        try row.encode(entry.value, forKey: .value)
+        try row.encode(entry.loggedAt, forKey: .loggedAt)
     }
 }
 

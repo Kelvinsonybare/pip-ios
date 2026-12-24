@@ -1,0 +1,41 @@
+import SwiftUI
+
+/// Pip fills the screen and the words sit in the shadow of their coat.
+struct WelcomeView: View {
+    let start: () -> Void
+
+    var body: some View {
+        VStack(spacing: PipSpacing.small) {
+            Spacer()
+            Text("Small steps.\nBetter days.")
+                .font(PipTypography.title)
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+            Text("A little Pip along the way.")
+                .font(PipTypography.body)
+                .padding(.bottom, PipSpacing.page)
+            Button(action: start) {
+                Text("Get started")
+                    .font(PipTypography.button)
+                    .foregroundStyle(PipPalette.deepCoat.color)
+                    .frame(maxWidth: .infinity, minHeight: 58)
+                    .background(.white, in: Capsule())
+            }
+            .buttonStyle(.pressable)
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, PipSpacing.page)
+        .padding(.bottom, PipSpacing.medium)
+        .frame(maxWidth: .infinity)
+        .background {
+            LinearGradient(
+                stops: [
+                    .init(color: PipColor.deepCoat.opacity(0), location: 0.46),
+                    .init(color: PipColor.deepCoat.opacity(0.75), location: 0.58),
+                    .init(color: PipColor.deepCoat, location: 0.67),
+                ],
+                startPoint: .top, endPoint: .bottom)
+            .ignoresSafeArea()
+        }
+    }
+}

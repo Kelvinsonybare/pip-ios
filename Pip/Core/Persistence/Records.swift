@@ -9,7 +9,7 @@ import SwiftData
 enum PipSchemaV1: VersionedSchema {
     static let versionIdentifier = Schema.Version(1, 0, 0)
     static var models: [any PersistentModel.Type] {
-        [HabitRecord.self, CompletionRecord.self, StartRecord.self, PendingOperation.self]
+        [HabitRecord.self, EntryRecord.self, StartRecord.self, PendingOperation.self]
     }
 
     @Model
@@ -19,6 +19,9 @@ enum PipSchemaV1: VersionedSchema {
         var details: String?
         var category: String
         var icon: String
+        /// `nil` for habits that are simply done or not.
+        var target: Int?
+        var unit: String?
         var frequencyType: String
         var weekdays: [Int]?
         var timesPerWeek: Int?
@@ -33,6 +36,10 @@ enum PipSchemaV1: VersionedSchema {
             details = habit.details
             category = habit.category
             icon = habit.icon
+            if case .amount(let target, let unit) = habit.goal {
+                self.target = target
+                self.unit = unit
+            }
             frequencyType = habit.frequency.type
             weekdays = habit.frequency.config.weekdays
             timesPerWeek = habit.frequency.config.timesPerWeek
@@ -44,17 +51,19 @@ enum PipSchemaV1: VersionedSchema {
     }
 
     @Model
-    final class CompletionRecord {
+    final class EntryRecord {
         @Attribute(.unique) var id: UUID
         var habitID: UUID
         var day: String
-        var completedAt: Date
+        var value: Int
+        var loggedAt: Date
 
-        init(_ completion: HabitCompletion) {
-            id = completion.id
-            habitID = completion.habitID
-            day = completion.day.description
-            completedAt = completion.completedAt
+        init(_ entry: HabitEntry) {
+            id = entry.id
+            habitID = entry.habitID
+            day = entry.day.description
+            value = entry.value
+            loggedAt = entry.loggedAt
         }
     }
 
@@ -106,13 +115,13 @@ enum PipSchemaV1: VersionedSchema {
 }
 
 typealias HabitRecord = PipSchemaV1.HabitRecord
-typealias CompletionRecord = PipSchemaV1.CompletionRecord
+typealias EntryRecord = PipSchemaV1.EntryRecord
 typealias StartRecord = PipSchemaV1.StartRecord
 typealias PendingOperation = PipSchemaV1.PendingOperation
 
 enum SyncTable: String, Sendable {
     case habits
-    case completions = "habit_completions"
+    case entries = "habit_completions"
     case starts = "habit_starts"
 }
 
@@ -121,17 +130,26 @@ enum SyncKind: String, Sendable {
 }
 
 enum PipModelContainer {
-    /// - Parameter url: where to store the database; `nil` for the default place.
-    static func make(url: URL? = nil) throws -> ModelContainer {
-        if url == nil {
+    enum Location {
+        case standard
+        case file(URL)
+        case memory
+    }
+
+    static func make(_ location: Location = .standard) throws -> ModelContainer {
+        if case .standard = location {
             // Missing on first launch; Core Data copes, but logs a page of errors.
             try FileManager.default.createDirectory(
                 at: .applicationSupportDirectory, withIntermediateDirectories: true)
         }
         let schema = Schema(versionedSchema: PipSchemaV1.self)
         // Supabase does the syncing, so SwiftData's own CloudKit sync stays off.
-        let configuration = url.map { ModelConfiguration(schema: schema, url: $0, cloudKitDatabase: .none) }
-            ?? ModelConfiguration(schema: schema, cloudKitDatabase: .none)
+        let configuration = switch location {
+        case .standard: ModelConfiguration(schema: schema, cloudKitDatabase: .none)
+        case .file(let url): ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)
+        case .memory:
+            ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+        }
         return try ModelContainer(for: schema, configurations: configuration)
     }
 }

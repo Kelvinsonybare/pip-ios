@@ -43,6 +43,13 @@ final class LocalHabitRepository: HabitRepository {
             record.details = habit.details
             record.category = habit.category
             record.icon = habit.icon
+            if case .amount(let target, let unit) = habit.goal {
+                record.target = target
+                record.unit = unit
+            } else {
+                record.target = nil
+                record.unit = nil
+            }
             record.frequencyType = habit.frequency.type
             record.weekdays = habit.frequency.config.weekdays
             record.timesPerWeek = habit.frequency.config.timesPerWeek
@@ -55,12 +62,12 @@ final class LocalHabitRepository: HabitRepository {
 
     func delete(habitID: UUID) throws {
         let record = try habitRecord(habitID)
-        let completions = try context.fetch(
-            FetchDescriptor<CompletionRecord>(predicate: #Predicate { $0.habitID == habitID }))
+        let entries = try context.fetch(
+            FetchDescriptor<EntryRecord>(predicate: #Predicate { $0.habitID == habitID }))
         let starts = try context.fetch(
             FetchDescriptor<StartRecord>(predicate: #Predicate { $0.habitID == habitID }))
         try commit(.habitDeleted(habitID: habitID)) {
-            completions.forEach(context.delete)
+            entries.forEach(context.delete)
             starts.forEach(context.delete)
             context.delete(record)
             // The database removes the habit's history along with it.
@@ -68,36 +75,42 @@ final class LocalHabitRepository: HabitRepository {
         }
     }
 
-    // MARK: Completions
+    // MARK: Entries
 
-    func completions(from first: LocalDay, through last: LocalDay) throws -> [HabitCompletion] {
+    func entries(from first: LocalDay, through last: LocalDay) throws -> [HabitEntry] {
         // yyyy-MM-dd sorts the same as text and as dates.
         let (first, last) = (first.description, last.description)
-        return try context.fetch(FetchDescriptor<CompletionRecord>(
+        return try context.fetch(FetchDescriptor<EntryRecord>(
             predicate: #Predicate { $0.day >= first && $0.day <= last },
-            sortBy: [SortDescriptor(\.day), SortDescriptor(\.completedAt)]
-        )).map(HabitCompletion.init(record:))
+            sortBy: [SortDescriptor(\.day), SortDescriptor(\.loggedAt)]
+        )).map(HabitEntry.init(record:))
     }
 
-    @discardableResult
-    func complete(habitID: UUID, on day: LocalDay) throws -> HabitCompletion {
-        _ = try habitRecord(habitID)
-        if let existing = try completionRecord(habitID, day) {
-            return try HabitCompletion(record: existing)
-        }
-        let completion = HabitCompletion(id: UUID(), habitID: habitID, day: day, completedAt: .now)
-        try commit(.habitCompleted(habitID: habitID, day: day)) {
-            context.insert(CompletionRecord(completion))
-            try enqueue(.completions, .insert, completion.id, CompletionRow(completion: completion))
-        }
-        return completion
-    }
+    func log(habitID: UUID, on day: LocalDay, value: Int) throws {
+        let target = try Habit(record: habitRecord(habitID)).goal.target
+        let value = max(value, 0)
+        let record = try entryRecord(habitID, day)
+        let before = record?.value ?? 0
+        guard value != before else { return }
 
-    func undoCompletion(habitID: UUID, on day: LocalDay) throws {
-        guard let record = try completionRecord(habitID, day) else { return }
-        try commit(.habitCompletionUndone(habitID: habitID, day: day)) {
-            try enqueueDelete(.completions, record.id)
-            context.delete(record)
+        let event: AppEvent = switch (before >= target, value >= target) {
+        case (false, true): .habitCompleted(habitID: habitID, day: day)
+        case (true, false): .habitCompletionUndone(habitID: habitID, day: day)
+        default: .habitProgressed(habitID: habitID, day: day, value: value)
+        }
+        try commit(event) {
+            if let record, value == 0 {
+                try enqueueDelete(.entries, record.id)
+                context.delete(record)
+            } else if let record {
+                record.value = value
+                record.loggedAt = .now
+                try enqueue(.entries, .update, record.id, EntryRow(entry: HabitEntry(record: record)))
+            } else {
+                let entry = HabitEntry(id: UUID(), habitID: habitID, day: day, value: value, loggedAt: .now)
+                context.insert(EntryRecord(entry))
+                try enqueue(.entries, .insert, entry.id, EntryRow(entry: entry))
+            }
         }
     }
 
@@ -175,9 +188,9 @@ final class LocalHabitRepository: HabitRepository {
         return record
     }
 
-    private func completionRecord(_ habitID: UUID, _ day: LocalDay) throws -> CompletionRecord? {
+    private func entryRecord(_ habitID: UUID, _ day: LocalDay) throws -> EntryRecord? {
         let day = day.description
-        return try context.fetch(FetchDescriptor<CompletionRecord>(
+        return try context.fetch(FetchDescriptor<EntryRecord>(
             predicate: #Predicate { $0.habitID == habitID && $0.day == day })).first
     }
 }
@@ -195,17 +208,24 @@ private extension Habit {
         guard let frequency = HabitFrequency(type: record.frequencyType, config: config),
               let startDate = LocalDay(record.startDate)
         else { throw CorruptRecord(id: record.id) }
+        let goal: HabitGoal = if let target = record.target, let unit = record.unit {
+            .amount(target, unit: unit)
+        } else {
+            .once
+        }
         self.init(
             id: record.id, name: record.name, details: record.details, category: record.category,
-            icon: record.icon, frequency: frequency, reminderTime: record.reminderTime,
+            icon: record.icon, goal: goal, frequency: frequency, reminderTime: record.reminderTime,
             startDate: startDate, isActive: record.isActive, createdAt: record.createdAt)
     }
 }
 
-private extension HabitCompletion {
-    init(record: CompletionRecord) throws {
+private extension HabitEntry {
+    init(record: EntryRecord) throws {
         guard let day = LocalDay(record.day) else { throw CorruptRecord(id: record.id) }
-        self.init(id: record.id, habitID: record.habitID, day: day, completedAt: record.completedAt)
+        self.init(
+            id: record.id, habitID: record.habitID, day: day, value: record.value,
+            loggedAt: record.loggedAt)
     }
 }
 

@@ -1,0 +1,101 @@
+import Foundation
+import Observation
+
+struct DayValue: Identifiable {
+    let day: LocalDay
+    let value: Int
+    var id: LocalDay { day }
+}
+
+/// Today, as every screen sees it.
+@MainActor
+@Observable
+final class DayModel {
+    private(set) var today: LocalDay
+    private(set) var habits: [Habit] = []
+    private(set) var focusID: UUID?
+    var saveFailed = false
+
+    private var values: [UUID: [LocalDay: Int]] = [:]
+    @ObservationIgnored private let repository: any HabitRepository
+
+    init(repository: any HabitRepository, today: LocalDay = LocalDay(.now)) {
+        self.repository = repository
+        self.today = today
+        load()
+    }
+
+    // MARK: Reading
+
+    /// The habit the dashboard is about.
+    var focus: Habit? { habits.first { $0.id == focusID } }
+    var others: [Habit] { habits.filter { $0.id != focusID } }
+    var doneCount: Int { habits.count { isDone($0) } }
+
+    func value(_ habit: Habit, on day: LocalDay? = nil) -> Int {
+        values[habit.id]?[day ?? today] ?? 0
+    }
+
+    func isDone(_ habit: Habit) -> Bool { value(habit) >= habit.goal.target }
+
+    /// 0 to 1, however far past the goal the user goes.
+    func progress(_ habit: Habit) -> Double {
+        min(Double(value(habit)) / Double(habit.goal.target), 1)
+    }
+
+    func week(of habit: Habit) -> [DayValue] {
+        (-6...0).map { offset in
+            let day = today.adding(days: offset)
+            return DayValue(day: day, value: value(habit, on: day))
+        }
+    }
+
+    // MARK: Changing
+
+    func load() {
+        attempt {
+            habits = try repository.habits().filter { $0.isScheduled(on: today) }
+            values = [:]
+            for entry in try repository.entries(from: today.adding(days: -6), through: today) {
+                values[entry.habitID, default: [:]][entry.day] = entry.value
+            }
+        }
+        if focus == nil { focusID = (habits.first { !isDone($0) } ?? habits.first)?.id }
+    }
+
+    /// Call when the app comes back; the day may have changed meanwhile.
+    func refresh(today: LocalDay = LocalDay(.now)) {
+        guard today != self.today else { return }
+        self.today = today
+        load()
+    }
+
+    func add(_ suggestions: [HabitSuggestion]) {
+        attempt {
+            for (index, suggestion) in suggestions.enumerated() {
+                // A millisecond apart, to keep the order they were chosen in.
+                let created = Date.now.addingTimeInterval(Double(index) / 1000)
+                try repository.create(suggestion.habit(startingOn: today, createdAt: created))
+            }
+        }
+        load()
+    }
+
+    func select(_ habit: Habit) { focusID = habit.id }
+
+    func addStep(to habit: Habit) { change(habit, by: habit.goal.step) }
+    func removeStep(from habit: Habit) { change(habit, by: -habit.goal.step) }
+
+    private func change(_ habit: Habit, by amount: Int) {
+        var new = max(value(habit) + amount, 0)
+        if case .once = habit.goal { new = min(new, 1) }
+        attempt {
+            try repository.log(habitID: habit.id, on: today, value: new)
+            values[habit.id, default: [:]][today] = new
+        }
+    }
+
+    private func attempt(_ work: () throws -> Void) {
+        do { try work() } catch { saveFailed = true }
+    }
+}

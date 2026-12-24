@@ -13,7 +13,7 @@ final class HabitRepositoryTests {
     private let monday = LocalDay("2026-01-05")!
 
     init() throws {
-        container = try PipModelContainer.make(url: url)
+        container = try PipModelContainer.make(.file(url))
         repository = LocalHabitRepository(container: container, events: events)
     }
 
@@ -34,16 +34,17 @@ final class HabitRepositoryTests {
 
     @Test func dataSurvivesReopening() throws {
         var habit = makeHabit()
+        habit.goal = .amount(6, unit: "Glasses")
         habit.frequency = .weekdays([.monday, .friday])
         habit.details = "One page"
         habit.reminderTime = "08:30"
         try repository.create(habit)
-        let completion = try repository.complete(habitID: habit.id, on: monday)
+        try repository.log(habitID: habit.id, on: monday, value: 2)
 
         let reopened = LocalHabitRepository(
-            container: try PipModelContainer.make(url: url), events: AppEventBus())
+            container: try PipModelContainer.make(.file(url)), events: AppEventBus())
         #expect(try reopened.habits() == [habit])
-        #expect(try reopened.completions(from: monday, through: monday) == [completion])
+        #expect(try reopened.entries(from: monday, through: monday).map(\.value) == [2])
         #expect(try queue().count == 2)
     }
 
@@ -53,36 +54,25 @@ final class HabitRepositoryTests {
         let start = try repository.start(habitID: habit.id, kind: .twoMinute)
         try repository.finishStart(id: start.id, durationSeconds: 120, completedStartAction: true)
 
-        #expect(try repository.completions(from: monday, through: LocalDay("2100-01-01")!).isEmpty)
+        #expect(try repository.entries(from: monday, through: LocalDay("2100-01-01")!).isEmpty)
         let saved = try #require(try repository.starts(habitID: habit.id).first)
         #expect(saved.completedStartAction)
         #expect(saved.durationSeconds == 120)
         #expect(try queue().map(\.kind) == ["insert", "insert", "update"])
     }
 
-    @Test func completingTwiceIsHarmless() throws {
+    @Test func aDayHasOneEntryThatCanBeUndoneAndRedone() throws {
         let habit = makeHabit()
         try repository.create(habit)
-        let first = try repository.complete(habitID: habit.id, on: monday)
-        let second = try repository.complete(habitID: habit.id, on: monday)
+        for value in [1, 1, 0, 0, 1] {
+            try repository.log(habitID: habit.id, on: monday, value: value)
+        }
 
-        #expect(first == second)
-        #expect(try queue().count == 2)
-    }
-
-    @Test func completionCanBeUndoneAndRedone() throws {
-        let habit = makeHabit()
-        try repository.create(habit)
-        let first = try repository.complete(habitID: habit.id, on: monday)
-        try repository.undoCompletion(habitID: habit.id, on: monday)
-        #expect(try repository.completions(from: monday, through: monday).isEmpty)
-
-        let second = try repository.complete(habitID: habit.id, on: monday)
-        #expect(try repository.completions(from: monday, through: monday) == [second])
-
+        #expect(try repository.entries(from: monday, through: monday).count == 1)
         let queue = try queue()
         #expect(queue.map(\.kind) == ["insert", "insert", "delete", "insert"])
-        #expect(queue.map(\.rowID) == [habit.id, first.id, first.id, second.id])
+        #expect(queue[1].rowID == queue[2].rowID)
+        #expect(queue[2].rowID != queue[3].rowID)
     }
 
     @Test func pausingKeepsHistoryButDeletingRemovesIt() throws {
@@ -90,23 +80,23 @@ final class HabitRepositoryTests {
         let other = makeHabit("Walk")
         try repository.create(habit)
         try repository.create(other)
-        try repository.complete(habitID: habit.id, on: monday)
-        let kept = try repository.complete(habitID: other.id, on: monday)
+        try repository.log(habitID: habit.id, on: monday, value: 1)
+        try repository.log(habitID: other.id, on: monday, value: 1)
 
         habit.isActive = false
         try repository.update(habit)
         #expect(!habit.isScheduled(on: monday))
-        #expect(try repository.completions(from: monday, through: monday).count == 2)
+        #expect(try repository.entries(from: monday, through: monday).count == 2)
 
         try repository.delete(habitID: habit.id)
         #expect(try repository.habits().map(\.id) == [other.id])
-        #expect(try repository.completions(from: monday, through: monday) == [kept])
+        #expect(try repository.entries(from: monday, through: monday).map(\.habitID) == [other.id])
     }
 
     @Test func rejectedChangesLeaveNothingBehind() throws {
         #expect(throws: HabitRepositoryError.invalidHabit) { try repository.create(makeHabit("  ")) }
         #expect(throws: HabitRepositoryError.habitNotFound) {
-            try repository.complete(habitID: UUID(), on: monday)
+            try repository.log(habitID: UUID(), on: monday, value: 1)
         }
         #expect(throws: HabitRepositoryError.habitNotFound) { try repository.update(makeHabit()) }
         #expect(try repository.habits().isEmpty)
@@ -115,6 +105,7 @@ final class HabitRepositoryTests {
 
     @Test func queuedHabitMatchesTheDatabaseColumns() throws {
         var habit = makeHabit()
+        habit.goal = .amount(10, unit: "Pages")
         habit.frequency = .weeklyTarget(3)
         try repository.create(habit)
 
@@ -123,24 +114,36 @@ final class HabitRepositoryTests {
         #expect(Set(row.keys) == [
             "id", "name", "description", "category", "icon", "frequency_type",
             "frequency_config", "reminder_time", "start_date", "is_active", "created_at",
+            "tracking_type", "target_value", "unit",
         ])
         #expect(row["description"] is NSNull)
         #expect(row["start_date"] as? String == "2026-01-05")
         #expect(row["frequency_type"] as? String == "weekly_target")
         #expect(row["frequency_config"] as? [String: Int] == ["times_per_week": 3])
+        #expect(row["tracking_type"] as? String == "quantity")
+        #expect(row["target_value"] as? Int == 10)
     }
 
-    @Test func eventsReachEverySubscriberAfterSaving() async throws {
+    @Test func eventsSayWhenTheGoalIsReachedAndLost() async throws {
         var first = events.events().makeAsyncIterator()
         var second = events.events().makeAsyncIterator()
-        let habit = makeHabit()
+        var habit = makeHabit()
+        habit.goal = .amount(2, unit: "Pages")
         try repository.create(habit)
-        try repository.complete(habitID: habit.id, on: monday)
+        for value in [1, 2, 3, 1] {
+            try repository.log(habitID: habit.id, on: monday, value: value)
+        }
 
         let expected: [AppEvent] = [
-            .habitCreated(habitID: habit.id), .habitCompleted(habitID: habit.id, day: monday),
+            .habitCreated(habitID: habit.id),
+            .habitProgressed(habitID: habit.id, day: monday, value: 1),
+            .habitCompleted(habitID: habit.id, day: monday),
+            .habitProgressed(habitID: habit.id, day: monday, value: 3),
+            .habitCompletionUndone(habitID: habit.id, day: monday),
         ]
-        #expect([await first.next(), await first.next()] == expected)
-        #expect([await second.next(), await second.next()] == expected)
+        for event in expected {
+            #expect(await first.next() == event)
+            #expect(await second.next() == event)
+        }
     }
 }

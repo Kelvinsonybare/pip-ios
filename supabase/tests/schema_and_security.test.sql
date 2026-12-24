@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(37);
+select plan(40);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('aaaaaaaa-0000-0000-0000-000000000000', 'a@example.com', '{"full_name": "Ada"}'),
@@ -52,6 +52,14 @@ select throws_ok($$execute add_habit('weekdays', '{}')$$, '23514', null, 'weekda
 select throws_ok($$execute add_habit('weekly_target', '{}')$$, '23514', null, 'target missing');
 select throws_ok($$execute add_habit('weekly_target', '{"times_per_week": 8}')$$, '23514', null, 'target too high');
 select throws_ok($$execute add_habit('hourly', '{}')$$, '23514', null, 'unknown frequency');
+
+-- Amounts
+select lives_ok($$insert into habits (name, category, icon, frequency_type, start_date, tracking_type, target_value, unit)
+  values ('Water', 'Health & Wellness', '💧', 'daily', '2026-01-01', 'quantity', 6, 'Glasses')$$, 'an amount to reach');
+select throws_ok($$insert into habits (name, category, icon, frequency_type, start_date, tracking_type, unit)
+  values ('Water', 'Health & Wellness', '💧', 'daily', '2026-01-01', 'quantity', 'Glasses')$$, '23514', null, 'amount without a target');
+select throws_ok($$insert into habits (name, category, icon, frequency_type, start_date, tracking_type, target_value)
+  values ('Water', 'Health & Wellness', '💧', 'daily', '2026-01-01', 'quantity', 6)$$, '23514', null, 'amount without a unit');
 
 -- Starting is not completing
 insert into habit_starts (habit_id, start_type, completed_start_action)

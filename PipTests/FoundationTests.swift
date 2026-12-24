@@ -49,6 +49,13 @@ struct HabitScheduleTests {
     }
 }
 
+struct HabitGoalTests {
+    @Test(arguments: [(1, 1), (6, 1), (12, 1), (30, 5), (3_000, 500), (10_000, 2_500)])
+    func oneTapAddsASensibleAmount(target: Int, step: Int) {
+        #expect(HabitGoal.amount(target, unit: "Steps").step == step)
+    }
+}
+
 struct SupabaseConfigurationTests {
     private let url = "https://example.supabase.co"
 
@@ -80,16 +87,17 @@ struct SupabaseConfigurationTests {
 
 struct ContrastTests {
     @Test func textMeetsWCAGAA() {
-        let surfaces = [PipPalette.background, PipPalette.surface]
-        let text = [
-            PipPalette.textPrimary, PipPalette.textSecondary, PipPalette.accent,
-            PipPalette.success, PipPalette.destructive,
-        ]
-        for surface in surfaces {
-            for token in text { expect(token, on: surface, atLeast: 4.5) }
-            expect(PipPalette.border, on: surface, atLeast: 3)
+        for theme in HabitTheme.allCases {
+            expect(PipPalette.ink, on: theme.softToken, atLeast: 4.5)
+            expect(PipPalette.inkSoft, on: theme.softToken, atLeast: 4.5)
+            expect(theme.strongToken, on: theme.softToken, atLeast: 3)
         }
-        expect(PipPalette.onAccent, on: PipPalette.accent, atLeast: 4.5)
+        for surface in [PipPalette.background, PipPalette.track] {
+            expect(PipPalette.ink, on: surface, atLeast: 4.5)
+            expect(PipPalette.inkSoft, on: surface, atLeast: 4.5)
+        }
+        expect(PipPalette.onInk, on: PipPalette.ink, atLeast: 4.5)
+        expect(PipColorToken(light: 0xFFFFFF, dark: 0xFFFFFF), on: PipPalette.deepCoat, atLeast: 4.5)
     }
 
     private func expect(_ a: PipColorToken, on b: PipColorToken, atLeast minimum: Double) {

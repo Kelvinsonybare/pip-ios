@@ -19,29 +19,27 @@ jobs:
           set -o pipefail
           device=$(xcrun simctl list devices available --json |
             jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
-          xcodebuild test -onlyUsePackageVersionsFromResolvedFile -project Pip.xcodeproj -scheme Pip \
+          xcodebuild test -onlyUsePackageVersionsFromResolvedFile \
+            -project Pip.xcodeproj -scheme Pip \
             -destination "platform=iOS Simulator,id=$device" \
-            -derivedDataPath build CODE_SIGNING_ALLOWED=NO |
+            -parallel-testing-enabled NO \
+            -derivedDataPath build -resultBundlePath Pip.xcresult CODE_SIGNING_ALLOWED=NO |
             grep -vE '^    ( |cd |builtin|/Applications|export)'
-      - name: Launch and take a screenshot
+      - name: Collect screenshots
+        if: ${{ !cancelled() }}
         run: |
-          device=$(xcrun simctl list devices booted --json | jq -r '[.devices[][]][0].udid // empty')
-          if [ -z "$device" ]; then
-            device=$(xcrun simctl list devices available --json |
-              jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
-            xcrun simctl boot "$device"
-          fi
-          xcrun simctl bootstatus "$device" -b
-          xcrun simctl install "$device" build/Build/Products/Debug-iphonesimulator/Pip.app
-          xcrun simctl launch "$device" com.kelvinsonybare.pip
-          sleep 5
-          # Fails if the app crashed.
-          xcrun simctl spawn "$device" launchctl list | grep com.kelvinsonybare.pip
-          xcrun simctl io "$device" screenshot launch.png
+          xcrun xcresulttool export attachments --path Pip.xcresult --output-path raw
+          mkdir screenshots
+          jq -r '.[].attachments[] | [.exportedFileName, .suggestedHumanReadableName] | @tsv' raw/manifest.json |
+            while IFS=$'\t' read -r file name; do
+              case "$file" in *.png) cp "raw/$file" "screenshots/${name%%_*}.png" ;; esac
+            done
+          ls screenshots
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
         with:
-          name: launch-screenshot
-          path: launch.png
+          name: screenshots
+          path: screenshots
 
   database:
     runs-on: ubuntu-latest

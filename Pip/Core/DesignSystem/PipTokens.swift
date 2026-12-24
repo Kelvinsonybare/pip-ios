@@ -4,32 +4,42 @@ enum PipSpacing {
     static let xSmall: CGFloat = 4
     static let small: CGFloat = 8
     static let medium: CGFloat = 16
-    static let large: CGFloat = 24
-    static let xLarge: CGFloat = 40
+    /// The margin on both sides of every screen.
+    static let page: CGFloat = 24
 }
 
-enum PipRadius {
-    static let control: CGFloat = 14
-    static let card: CGFloat = 22
-}
-
-enum PipSize {
-    /// Apple's minimum comfortable touch target.
-    static let minimumTouchTarget: CGFloat = 44
-}
-
-/// Built on system text styles, so everything follows Dynamic Type.
+/// Google Sans (SIL Open Font License). Sizes follow Dynamic Type.
 enum PipTypography {
-    static let display = Font.system(.largeTitle, design: .rounded, weight: .bold)
-    static let title = Font.system(.title2, design: .rounded, weight: .bold)
-    static let headline = Font.system(.headline, design: .rounded)
-    static let body = Font.system(.body, design: .rounded)
-    static let caption = Font.system(.caption, design: .rounded)
+    /// The one number a screen is about.
+    static let hero = bold(112, .largeTitle)
+    static let value = bold(48, .largeTitle)
+    static let title = bold(34, .largeTitle)
+    static let headline = bold(17, .headline)
+    static let button = medium(17, .headline)
+    static let body = regular(16, .body)
+    static let bubble = medium(15, .subheadline)
+    static let caption = regular(13, .caption)
+    static let chart = bold(12, .caption)
+
+    private static func regular(_ size: CGFloat, _ style: Font.TextStyle) -> Font {
+        .custom("GoogleSans-Regular", size: size, relativeTo: style)
+    }
+    private static func medium(_ size: CGFloat, _ style: Font.TextStyle) -> Font {
+        .custom("GoogleSans-Medium", size: size, relativeTo: style)
+    }
+    private static func bold(_ size: CGFloat, _ style: Font.TextStyle) -> Font {
+        .custom("GoogleSans-Bold", size: size, relativeTo: style)
+    }
 }
 
 enum PipMotion {
-    /// A lively spring, or a plain short fade when the user prefers less motion.
+    /// Pip travelling between screens, and the screens around them.
+    static func travel(reduceMotion: Bool) -> Animation {
+        reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.62, dampingFraction: 0.78)
+    }
+
+    /// Small answers to a tap.
     static func reaction(reduceMotion: Bool) -> Animation {
-        reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.4, dampingFraction: 0.65)
+        reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.45, dampingFraction: 0.6)
     }
 }

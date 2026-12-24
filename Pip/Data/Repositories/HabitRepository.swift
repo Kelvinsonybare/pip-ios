@@ -15,11 +15,10 @@ protocol HabitRepository {
     /// Deletes the habit and its history. To keep the history, pause it instead.
     func delete(habitID: UUID) throws
 
-    func completions(from first: LocalDay, through last: LocalDay) throws -> [HabitCompletion]
-    /// Completing the same day twice changes nothing and returns the original.
-    @discardableResult
-    func complete(habitID: UUID, on day: LocalDay) throws -> HabitCompletion
-    func undoCompletion(habitID: UUID, on day: LocalDay) throws
+    func entries(from first: LocalDay, through last: LocalDay) throws -> [HabitEntry]
+    /// Sets how much was done on a day. Zero, or less, removes the entry.
+    /// Setting the same value again changes nothing.
+    func log(habitID: UUID, on day: LocalDay, value: Int) throws
 
     func starts(habitID: UUID) throws -> [HabitStart]
     /// Records that the user began. Never completes the habit.

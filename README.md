@@ -2,7 +2,8 @@
 
 A companion-led habit app for iOS that makes it easier to start, continue and start again.
 
-**Status:** Sprint 1, the foundation. There is no habit UI yet; the app opens to a placeholder screen.
+**Status:** the foundation, plus the main screens: welcome, choosing habits, today, and filling one up.
+Accounts, syncing, creating your own habits and reminders are not built yet.
 
 ## Run it
 
@@ -26,11 +27,26 @@ supabase test db    # schema and row-level security tests
 
 To apply the migrations to a hosted project, run `supabase link` and then `supabase db push`.
 
+## Pip
+
+Pip's fur is a set of still renders, made with Blender by `design/render_pip.py`: body, eyelids and one arm.
+`PipView` stacks and moves them and draws the face on top, so there are no video files and any pose can
+flow into any other. To change Pip's looks, edit the script and then:
+
+```bash
+pip install bpy pillow numpy
+python design/render_pip.py renders --samples 30 --density 1.5
+python design/make_assets.py renders Pip/Resources/Assets.xcassets
+```
+
+The measurements in `PipArt` must match the script. The typeface is Google Sans, under the SIL Open Font
+License in `Pip/Resources/Fonts`.
+
 ## How it fits together
 
 ```text
 View → HabitRepository → SwiftData: the change + a queued operation, in one save
-                       → AppEventBus → Pip (Sprint 4), analytics, …
+                       → AppEventBus → PipCompanion
 ```
 
 - **Local first.** Every change is saved on the device before anything else happens.
@@ -43,9 +59,11 @@ View → HabitRepository → SwiftData: the change + a queued operation, in one 
 | Folder | Contents |
 |---|---|
 | `Pip/App` | Entry point and dependency setup |
+| `Pip/Features` | Screens |
+| `Pip/Companion` | Pip: reactions, lines and drawing |
 | `Pip/Core` | Design tokens, Supabase setup, local storage, event bus |
 | `Pip/Data` | Models and repositories |
-| `PipTests` | App tests |
+| `PipTests`, `PipUITests` | App tests. The UI tests also take the screenshots CI attaches to each run |
 | `supabase` | Migrations and database tests |
 
 New files under `Pip/` and `PipTests/` join the project automatically.

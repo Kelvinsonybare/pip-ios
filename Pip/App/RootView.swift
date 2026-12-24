@@ -1,21 +1,125 @@
 import SwiftUI
 
-/// Placeholder until onboarding (Sprint 2) and the dashboard (Sprint 6).
+/// The whole app is one scene with Pip in it. Screens change around them; Pip
+/// is never replaced, only moved.
 struct RootView: View {
+    enum Stage { case welcome, choose, home, pool }
+
+    @State private var model: DayModel
+    @State private var companion: PipCompanion
+    @State private var stage: Stage
+    @State private var gap = CGRect.zero
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+
+    init(dependencies: AppDependencies) {
+        let model = DayModel(repository: dependencies.habits)
+        _model = State(initialValue: model)
+        _companion = State(initialValue: PipCompanion(events: dependencies.events) { id in
+            model.habits.first { $0.id == id }
+        })
+        _stage = State(initialValue: model.habits.isEmpty ? .welcome : .home)
+    }
+
     var body: some View {
-        VStack(spacing: PipSpacing.medium) {
-            Text("Pip")
-                .font(PipTypography.display)
-                .foregroundStyle(PipColor.textPrimary)
-                .accessibilityAddTraits(.isHeader)
-            Text("Small steps. Better days. A little Pip along the way.")
-                .font(PipTypography.body)
-                .foregroundStyle(PipColor.textSecondary)
-                .multilineTextAlignment(.center)
+        GeometryReader { safe in
+            let size = CGSize(
+                width: safe.size.width,
+                height: safe.size.height + safe.safeAreaInsets.top + safe.safeAreaInsets.bottom)
+            ZStack {
+                PipColor.background
+                pip(size)
+                screen(size, safe.safeAreaInsets)
+            }
+            .frame(width: size.width, height: size.height)
+            .coordinateSpace(.named("root"))
+            .ignoresSafeArea()
         }
-        .padding(PipSpacing.large)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(PipColor.background)
+        .alert("That didn't save", isPresented: $model.saveFailed) {
+            Button("OK") {}
+        } message: {
+            Text("Your earlier progress is safe. Please try again.")
+        }
+        .onChange(of: scenePhase) {
+            if scenePhase == .active { model.refresh() }
+        }
+    }
+
+    // MARK: Screens
+
+    @ViewBuilder private func screen(_ size: CGSize, _ insets: EdgeInsets) -> some View {
+        Group {
+            switch stage {
+            case .welcome:
+                WelcomeView { go(.choose) }
+            case .choose:
+                ChooseHabitsView(gapChanged: { gap = $0 }) { chosen in
+                    model.add(chosen)
+                    if !model.habits.isEmpty { go(.home) }
+                }
+            case .home:
+                HomeView(model: model, companion: companion, gapChanged: { gap = $0 }) { go(.pool) }
+            case .pool:
+                if let habit = model.focus {
+                    PoolView(habit: habit, model: model, size: size, close: { go(.home) }) { pip(size) }
+                }
+            }
+        }
+        .safeAreaPadding(insets)
+        .transition(.opacity)
+    }
+
+    private func go(_ next: Stage) {
+        withAnimation(PipMotion.travel(reduceMotion: reduceMotion)) { stage = next }
+    }
+
+    // MARK: Pip
+
+    private func pip(_ size: CGSize) -> some View {
+        let place = placement(size)
+        return PipView(mood: stage == .choose ? .curious : companion.mood, width: place.width)
+            .keyframeAnimator(initialValue: 0.0, trigger: companion.hops) { pip, lift in
+                pip.offset(y: reduceMotion ? 0 : -lift)
+            } keyframes: { _ in
+                SpringKeyframe(26, duration: 0.18)
+                SpringKeyframe(0, duration: 0.45, spring: .bouncy)
+            }
+            .position(place.centre)
+            .animation(PipMotion.travel(reduceMotion: reduceMotion), value: place)
+    }
+
+    private struct Placement: Equatable {
+        let width: CGFloat
+        let centre: CGPoint
+
+        /// Puts `point`, a height on Pip's body, at `y` on the screen.
+        init(width: CGFloat, putting point: CGFloat, at y: CGFloat, x: CGFloat) {
+            self.width = width
+            centre = CGPoint(x: x, y: y + (point - PipArt.centreY) * width / PipArt.width)
+        }
+    }
+
+    private func placement(_ size: CGSize) -> Placement {
+        let middle = size.width / 2
+        switch stage {
+        case .welcome:
+            return Placement(width: size.width * 1.72, putting: PipArt.eyes, at: size.height * 0.37, x: middle)
+        case .choose, .home:
+            // As large as the gap allows, looking over the panel's edge.
+            let room = gap.height > 0 ? gap : CGRect(x: 0, y: size.height * 0.18, width: size.width, height: size.height * 0.3)
+            let fitted = (room.height - 6) / (PipArt.top - PipArt.waist) * PipArt.width
+            return Placement(
+                width: min(fitted, size.width * 0.9), putting: PipArt.waist, at: room.maxY, x: middle)
+        case .pool:
+            let width = size.width * 0.9
+            let progress = model.focus.map(model.progress) ?? 0
+            let chin = size.height * 0.80 - (PipArt.chin - PipArt.feet) * width / PipArt.width
+            // Stands on the bottom until the water reaches the chin, then floats.
+            return Placement(
+                width: width, putting: PipArt.chin,
+                at: min(chin, PoolLevel.y(progress: progress, height: size.height)), x: middle)
+        }
     }
 }
 
@@ -31,5 +135,7 @@ struct LaunchFailedView: View {
     }
 }
 
-#Preview("Light") { RootView() }
-#Preview("Dark") { RootView().preferredColorScheme(.dark) }
+#if DEBUG
+#Preview("New") { RootView(dependencies: .preview(withHistory: false)) }
+#Preview("Home") { RootView(dependencies: .preview(withHistory: true)) }
+#endif
