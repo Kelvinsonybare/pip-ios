@@ -23,6 +23,11 @@ struct Outbox {
         try append(.firstSteps, .insert, step.id, of: step.habitID, FirstStepRow(step: step))
     }
 
+    /// Belongs to no habit, so it stands for itself.
+    func add(_ checkIn: CheckIn) throws {
+        try append(.checkIns, .insert, checkIn.id, of: checkIn.id, CheckInRow(checkIn: checkIn))
+    }
+
     func addDeletion(_ table: SyncTable, _ rowID: UUID, of habitID: UUID) throws {
         try append(table, .delete, rowID, of: habitID, nil as HabitRow?)
     }

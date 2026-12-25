@@ -102,6 +102,53 @@ final class PipUITests: XCTestCase {
         XCTAssertFalse(start.exists, "nothing left to start")
     }
 
+    func testLighterDay() {
+        launch("-pip-history")
+        let today = app.buttons["today"]
+        XCTAssert(today.waitForExistence(timeout: patience))
+        XCTAssertEqual(today.label, "How's today?")
+        today.tap()
+        let overwhelmed = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Feeling overwhelmed'")).firstMatch
+        XCTAssert(overwhelmed.waitForExistence(timeout: patience))
+        picture("35-check-in")
+        overwhelmed.tap()
+        XCTAssert(app.staticTexts["The rest can wait"].waitForExistence(timeout: patience))
+        XCTAssertEqual(today.label, "Feeling overwhelmed")
+        picture("36-lighter-day")
+        app.buttons["Show all"].tap()
+        XCTAssert(app.staticTexts["1 of 4 habits done today"].waitForExistence(timeout: patience))
+
+        today.tap()
+        let tiny = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Not very motivated'")).firstMatch
+        XCTAssert(tiny.waitForExistence(timeout: patience))
+        tiny.tap()
+        XCTAssert(app.buttons["Start small"].waitForExistence(timeout: patience), "straight to one tiny step")
+    }
+
+    func testComingBack() {
+        launch("-pip-away")
+        XCTAssert(app.staticTexts["Good to see you"].waitForExistence(timeout: patience))
+        picture("37-comeback")
+        app.buttons["Read one page"].tap()
+        XCTAssert(app.buttons["Start small"].waitForExistence(timeout: patience))
+        app.buttons["Close"].tap()
+        XCTAssert(app.staticTexts["0 of 4 habits done today"].waitForExistence(timeout: patience))
+    }
+
+    func testProgress() {
+        launch("-pip-history")
+        XCTAssert(app.buttons["Progress"].waitForExistence(timeout: patience))
+        app.buttons["Progress"].tap()
+        XCTAssert(app.staticTexts["Your progress"].waitForExistence(timeout: patience))
+        picture("38-progress")
+        app.buttons["Previous month"].tap()
+        app.buttons["Read"].tap()
+        XCTAssert(app.buttons["Read"].wait(for: \.isSelected, toEqual: true, timeout: patience))
+        picture("39-progress-read")
+        app.buttons["Close"].tap()
+        XCTAssert(app.buttons["add"].waitForExistence(timeout: patience))
+    }
+
     func testAccount() {
         launch("-pip-new")
         let returning = app.buttons["I already have a Pip"]
@@ -214,6 +261,11 @@ final class PipUITests: XCTestCase {
         XCTAssert(app.buttons["Stop"].waitForExistence(timeout: patience))
         picture("33-dark-two-minutes", after: 5)
         app.buttons["Stop"].tap()
+        XCTAssert(app.buttons["Progress"].waitForExistence(timeout: patience))
+        app.buttons["Progress"].tap()
+        XCTAssert(app.buttons["Previous month"].waitForExistence(timeout: patience))
+        picture("40-dark-progress")
+        app.buttons["Close"].tap()
         XCTAssert(app.buttons["Your account"].waitForExistence(timeout: patience))
         app.buttons["Your account"].tap()
         XCTAssert(app.buttons["Not now"].waitForExistence(timeout: patience))
@@ -237,6 +289,16 @@ final class PipUITests: XCTestCase {
         app.buttons["start"].tap()
         XCTAssert(app.buttons["Start small"].waitForExistence(timeout: patience))
         picture("34-large-offer")
+        app.buttons["Close"].tap()
+        XCTAssert(app.buttons["Your account"].waitForExistence(timeout: patience))
+        app.buttons["today"].tap()
+        XCTAssert(app.buttons["Skip"].waitForExistence(timeout: patience))
+        picture("41-large-check-in")
+        app.buttons["Skip"].tap()
+        XCTAssert(app.buttons["Progress"].waitForExistence(timeout: patience))
+        app.buttons["Progress"].tap()
+        XCTAssert(app.buttons["Previous month"].waitForExistence(timeout: patience))
+        picture("42-large-progress")
         app.buttons["Close"].tap()
         XCTAssert(app.buttons["Your account"].waitForExistence(timeout: patience))
         app.buttons["Your account"].tap()

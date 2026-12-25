@@ -87,7 +87,7 @@ extension SupabaseBackend: SyncRemote {
             switch first.kind {
             case .insert:
                 let rows = try changes.map(row)
-                try await table.upsert(rows, onConflict: "id", returning: .minimal).execute()
+                try await table.upsert(rows, onConflict: first.table.identity, returning: .minimal).execute()
             case .update:
                 try await table.update(row(first), returning: .minimal).eq("id", value: first.rowID).execute()
             case .delete:
@@ -110,7 +110,7 @@ extension SupabaseBackend: SyncRemote {
     /// moment. When in doubt it is the server, and the change is kept and retried.
     nonisolated static func meaning(of error: PostgrestError, in table: SyncTable) -> any Error {
         let code = error.code ?? ""
-        if code == "23503" { return table == .habits ? error : SyncError.habitGone }
+        if code == "23503" { return table.belongsToHabit ? SyncError.habitGone : error }
         // Invalid data, broken constraints, and rows that belong to someone else.
         let isRefused = code.count == 5 && (code.hasPrefix("22") || code.hasPrefix("23")) || code == "42501"
         return isRefused ? SyncError.rejected("\(code): \(error.message)") : error

@@ -32,4 +32,8 @@ protocol HabitRepository {
     func start(habitID: UUID, kind: HabitStart.Kind) throws -> HabitStart
     /// Records how a start went.
     func finishStart(id: UUID, durationSeconds: Int?, completedStartAction: Bool) throws
+
+    func checkIn(on day: LocalDay) throws -> CheckIn?
+    /// Replaces an earlier one of the same day.
+    func save(_ checkIn: CheckIn) throws
 }

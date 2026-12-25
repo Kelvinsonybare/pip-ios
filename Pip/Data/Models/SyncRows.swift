@@ -20,10 +20,12 @@ struct AccountData: Decodable, Sendable {
     var completions: [EntryRow]
     var starts: [StartRow]
     var firstSteps: [FirstStepRow]
+    var checkIns: [CheckInRow]
 
     enum CodingKeys: String, CodingKey {
         case habits, completions, starts
         case firstSteps = "start_actions"
+        case checkIns = "checkins"
     }
 }
 
@@ -192,5 +194,31 @@ struct FirstStepRow: Codable, Sendable {
         try row.encode(step.title, forKey: .title)
         // The one that a habit starts with. The database allows others as well.
         try row.encode(true, forKey: .isDefault)
+    }
+}
+
+struct CheckInRow: Codable, Sendable {
+    let checkIn: CheckIn
+
+    /// Leaves out the id, because the server's belongs to one user's day and the
+    /// app only knows the day.
+    enum CodingKeys: String, CodingKey {
+        case day = "checkin_date"
+        case energy = "energy_selection"
+    }
+
+    init(checkIn: CheckIn) { self.checkIn = checkIn }
+
+    init(from decoder: any Decoder) throws {
+        let row = try decoder.container(keyedBy: CodingKeys.self)
+        checkIn = CheckIn(
+            day: try row.decode(LocalDay.self, forKey: .day),
+            energy: try row.decode(Energy.self, forKey: .energy))
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var row = encoder.container(keyedBy: CodingKeys.self)
+        try row.encode(checkIn.day, forKey: .day)
+        try row.encode(checkIn.energy, forKey: .energy)
     }
 }

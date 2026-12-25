@@ -29,10 +29,18 @@ struct LocalDay: Hashable, Sendable {
         self.day = day
     }
 
+    /// Before there were any habits.
+    static let distantPast = LocalDay("2000-01-01")!
+
     var weekday: Weekday {
         let date = Self.utc.date(from: DateComponents(year: year, month: month, day: day))!
         // Foundation counts from Sunday = 1, ISO from Monday = 1.
         return Weekday(rawValue: (Self.utc.component(.weekday, from: date) + 5) % 7 + 1)!
+    }
+
+    /// Noon on this day, for showing it in the user's language.
+    var date: Date {
+        Self.calendar(.current).date(from: DateComponents(year: year, month: month, day: day, hour: 12))!
     }
 
     func adding(days: Int) -> LocalDay {

@@ -68,7 +68,7 @@ final class DemoBackend: AccountService, SyncRemote {
         // All or nothing, like a single statement.
         for change in changes {
             if refused.contains(change.rowID) { throw SyncError.rejected("refused") }
-            if change.kind == .insert, change.table != .habits, rows[.habits]?[change.habitID] == nil {
+            if change.kind == .insert, change.table.belongsToHabit, rows[.habits]?[change.habitID] == nil {
                 throw SyncError.habitGone
             }
         }
@@ -105,7 +105,7 @@ final class DemoBackend: AccountService, SyncRemote {
         }
         return AccountData(
             habits: try decode(.habits), completions: try decode(.entries), starts: try decode(.starts),
-            firstSteps: try decode(.firstSteps))
+            firstSteps: try decode(.firstSteps), checkIns: try decode(.checkIns))
     }
 }
 #endif

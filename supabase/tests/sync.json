@@ -60,6 +60,12 @@
         "title": "Open the book",
         "is_default": true
       }
+    ],
+    "checkins": [
+      {
+        "checkin_date": "2026-01-05",
+        "energy_selection": "low_motivation"
+      }
     ]
   },
   "received": {
@@ -122,6 +128,12 @@
         "habit_id": "a1000000-0000-4000-8000-000000000000",
         "title": "Open the book",
         "is_default": true
+      }
+    ],
+    "checkins": [
+      {
+        "checkin_date": "2026-01-05",
+        "energy_selection": "low_motivation"
       }
     ]
   }

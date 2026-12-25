@@ -149,6 +149,19 @@ final class LocalHabitRepository: HabitRepository {
         }
     }
 
+    // MARK: Check-ins
+
+    func checkIn(on day: LocalDay) throws -> CheckIn? { try checkInRecord(day)?.read() }
+
+    func save(_ checkIn: CheckIn) throws {
+        let record = try checkInRecord(checkIn.day)
+        guard try record?.read() != checkIn else { return }
+        try commit(.checkedIn(day: checkIn.day, energy: checkIn.energy)) {
+            if let record { record.write(checkIn) } else { context.insert(CheckInRecord(checkIn)) }
+            try outbox.add(checkIn)
+        }
+    }
+
     // MARK: Helpers
 
     /// Saves everything `changes` did, or none of it.
@@ -173,6 +186,11 @@ final class LocalHabitRepository: HabitRepository {
     private func firstStepRecord(_ habitID: UUID) throws -> FirstStepRecord? {
         try context.fetch(
             FetchDescriptor<FirstStepRecord>(predicate: #Predicate { $0.habitID == habitID })).first
+    }
+
+    private func checkInRecord(_ day: LocalDay) throws -> CheckInRecord? {
+        let id = CheckIn.id(day)
+        return try context.fetch(FetchDescriptor<CheckInRecord>(predicate: #Predicate { $0.id == id })).first
     }
 
     private func entryRecord(_ habitID: UUID, _ day: LocalDay) throws -> EntryRecord? {

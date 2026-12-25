@@ -3,7 +3,7 @@ import Observation
 
 /// What Pip is doing right now.
 enum PipMood: Equatable, Sendable {
-    case calm, waving, curious, starting, happy, celebrating
+    case calm, waving, curious, comforting, starting, happy, celebrating
 }
 
 /// Decides how Pip reacts. Hears about the app only through its events, and
@@ -57,7 +57,7 @@ final class PipCompanion {
             resting = .waving
             guard mood != .celebrating else { return }
             show(didStep ? .happy : .calm, didStep ? PipDialogue.begun : PipDialogue.stopped, for: .seconds(2.2))
-        case .habitCreated, .habitUpdated, .habitDeleted, .habitsSynced:
+        case .checkedIn, .habitCreated, .habitUpdated, .habitDeleted, .habitsSynced:
             break
         }
     }
@@ -82,6 +82,26 @@ final class PipCompanion {
 
     /// Halfway through the two minutes.
     func encourage() { show(.happy, PipDialogue.halfway, for: .seconds(2)) }
+
+    /// Somebody has been away.
+    func welcomeBack() {
+        settleDown()
+        lookingAt = nil
+        show(.comforting, PipDialogue.welcomeBack, for: .seconds(5))
+    }
+
+    /// Goes along with whatever somebody makes of the day.
+    func agree(_ energy: Energy, about habit: Habit?) {
+        lookingAt = habit?.id
+        show(energy == .ready ? .happy : .comforting, PipDialogue.plan(energy), for: .seconds(2.6))
+    }
+
+    /// Looks at what they did together.
+    func lookBack(_ trend: History.Trend) {
+        settleDown()
+        lookingAt = nil
+        line = PipDialogue.lookBack(trend)
+    }
 
     /// Greets a habit that was just made.
     func meet(_ habit: Habit) {

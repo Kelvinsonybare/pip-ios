@@ -7,6 +7,8 @@ struct HomeView: View {
     let gapChanged: (CGRect) -> Void
     let open: () -> Void
     let start: () -> Void
+    let checkIn: () -> Void
+    let openProgress: () -> Void
     /// `nil` when there are no accounts.
     let openAccount: (() -> Void)?
     let openHabits: () -> Void
@@ -28,8 +30,8 @@ struct HomeView: View {
                         .padding(.top, 12)
                         .transition(.opacity)
                 }
+                chartHeading
                 WeekChart(week: model.week(of: habit), goal: habit.goal, theme: HabitTheme(category: habit.category), open: open)
-                    .padding(.top, 18)
                 tilesHeading
                 tiles
             } else {
@@ -38,6 +40,7 @@ struct HomeView: View {
         }
         .animation(PipMotion.reaction(reduceMotion: reduceMotion), value: model.focusID)
         .animation(PipMotion.reaction(reduceMotion: reduceMotion), value: model.focus.map(model.isDone))
+        .animation(PipMotion.reaction(reduceMotion: reduceMotion), value: model.isLighter)
         .onAppear(perform: greet)
         .onChange(of: model.focusID) { greet() }
     }
@@ -54,24 +57,48 @@ struct HomeView: View {
                     .font(PipTypography.title)
                     .foregroundStyle(PipColor.ink)
                     .accessibilityAddTraits(.isHeader)
-                Text(PipDialogue.motto)
-                    .font(PipTypography.body)
-                    .foregroundStyle(PipColor.inkSoft)
+                if model.habits.isEmpty {
+                    Text(PipDialogue.motto)
+                        .font(PipTypography.body)
+                        .foregroundStyle(PipColor.inkSoft)
+                } else {
+                    today
+                }
             }
             Spacer()
             if !model.habits.isEmpty {
-                Text("\(model.doneCount)/\(model.habits.count)")
+                Text("\(model.doneCount)/\(model.kept.count)")
                     .font(PipTypography.title)
                     .foregroundStyle(PipColor.ink)
                     .contentTransition(.numericText())
                     .animation(.snappy, value: model.doneCount)
-                    .accessibilityLabel("\(model.doneCount) of \(model.habits.count) habits done today")
+                    .accessibilityLabel("\(model.doneCount) of \(model.kept.count) habits done today")
             }
             if let openAccount {
                 RoundButton(symbol: "person.fill", label: "Your account", action: openAccount)
                     .padding(.leading, PipSpacing.small)
             }
         }
+    }
+
+    /// Asks how today is, and then says what they made of it.
+    private var today: some View {
+        Button(action: checkIn) {
+            HStack(spacing: 6) {
+                Text(model.energy?.title ?? "How's today?")
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .semibold))
+                    .accessibilityHidden(true)
+            }
+            .font(PipTypography.body)
+            .foregroundStyle(PipColor.inkSoft)
+            .padding(.vertical, 12)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.pressable)
+        // Easy to hit without taking up more room than the words.
+        .padding(.vertical, -12)
+        .accessibilityIdentifier("today")
     }
 
     private func focus(_ habit: Habit) -> some View {
@@ -164,24 +191,44 @@ struct HomeView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    private var chartHeading: some View {
+        HStack {
+            Text("Last 7 days")
+                .font(PipTypography.caption)
+                .foregroundStyle(PipColor.inkSoft)
+                .accessibilityHidden(true)
+            Spacer()
+            textButton("Progress", action: openProgress)
+        }
+        .padding(.top, 6)
+    }
+
     private var tilesHeading: some View {
         HStack {
-            if !model.others.isEmpty {
-                Text("Also today")
+            if model.isLighter || !model.others.isEmpty {
+                Text(model.isLighter ? "The rest can wait" : "Also today")
                     .font(PipTypography.caption)
                     .foregroundStyle(PipColor.inkSoft)
             }
             Spacer()
-            Button(action: openHabits) {
-                Text("All habits")
-                    .font(PipTypography.captionButton)
-                    .foregroundStyle(PipColor.ink)
-                    .frame(minHeight: 44)
-                    .contentShape(.rect)
+            if model.isLighter {
+                textButton("Show all") { model.showAll() }
+            } else {
+                textButton("All habits", action: openHabits)
             }
-            .buttonStyle(.pressable)
         }
         .padding(.top, PipSpacing.xSmall)
+    }
+
+    private func textButton(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(PipTypography.captionButton)
+                .foregroundStyle(PipColor.ink)
+                .frame(minHeight: 44)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.pressable)
     }
 
     /// Today's other habits, and room for a new one.
@@ -190,26 +237,26 @@ struct HomeView: View {
         if typeSize.isAccessibilitySize {
             VStack(spacing: 12) {
                 ForEach(others) { tile($0) }
-                newTile
+                if !model.isLighter { newTile }
             }
         } else if others.count >= 3 {
             ScrollView(.horizontal) {
                 HStack(spacing: 12) {
                     Group {
                         ForEach(others) { tile($0) }
-                        newTile
+                        if !model.isLighter { newTile }
                     }
                     .containerRelativeFrame(.horizontal, count: 7, span: 2, spacing: 12)
                 }
             }
             .scrollIndicators(.hidden)
             .scrollClipDisabled()
-        } else {
+        } else if !(model.isLighter && others.isEmpty) {
             HStack(spacing: 12) {
                 ForEach(others) { tile($0) }
-                newTile
+                if !model.isLighter { newTile }
                 // Always a third of the width each.
-                ForEach(others.count..<2, id: \.self) { _ in
+                ForEach(others.count..<(model.isLighter ? 3 : 2), id: \.self) { _ in
                     Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
                 }
             }
@@ -256,14 +303,9 @@ private struct WeekChart: View {
 
     var body: some View {
         Button(action: open) {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Last 7 days")
-                    .font(PipTypography.caption)
-                    .foregroundStyle(PipColor.inkSoft)
-                HStack(spacing: 10) {
-                    ForEach(week) { item in
-                        bar(item.day, item.value, isToday: item.day == week.last?.day)
-                    }
+            HStack(spacing: 10) {
+                ForEach(week) { item in
+                    bar(item.day, item.value, isToday: item.day == week.last?.day)
                 }
             }
             .contentShape(.rect)

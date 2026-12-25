@@ -145,6 +145,7 @@ final class SyncStore {
             for entry in try context.fetch(FetchDescriptor<EntryRecord>()) { context.delete(entry) }
             for start in try context.fetch(FetchDescriptor<StartRecord>()) { context.delete(start) }
             for step in try context.fetch(FetchDescriptor<FirstStepRecord>()) { context.delete(step) }
+            for checkIn in try context.fetch(FetchDescriptor<CheckInRecord>()) { context.delete(checkIn) }
             for operation in try context.fetch(FetchDescriptor<PendingOperation>()) { context.delete(operation) }
             for account in try context.fetch(FetchDescriptor<AccountRecord>()) { context.delete(account) }
         }
@@ -175,7 +176,9 @@ final class SyncStore {
         let stepsChanged = try reconcile(
             FirstStepRecord.self, with: data.firstSteps.map(\.step).filter { habits.contains($0.habitID) },
             keeping: unsent, where: { habits.contains($0.habitID) })
-        return habitsChanged || entriesChanged || startsChanged || stepsChanged
+        let checkInsChanged = try reconcile(
+            CheckInRecord.self, with: data.checkIns.map(\.checkIn), keeping: unsent)
+        return habitsChanged || entriesChanged || startsChanged || stepsChanged || checkInsChanged
     }
 
     private func reconcile<Record: MappedRecord>(

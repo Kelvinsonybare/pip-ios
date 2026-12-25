@@ -13,6 +13,7 @@ enum AppEvent: Equatable, Sendable {
     case habitProgressed(habitID: UUID, day: LocalDay, value: Int)
     case habitCompleted(habitID: UUID, day: LocalDay)
     case habitCompletionUndone(habitID: UUID, day: LocalDay)
+    case checkedIn(day: LocalDay, energy: Energy)
     /// Changes made on another device have arrived.
     case habitsSynced
 }

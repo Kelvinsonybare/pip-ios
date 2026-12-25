@@ -103,6 +103,10 @@ struct PipPose {
             // Lower than resting, because leaning over lifts this arm above the panel.
             (rightArm, rightWave, mouth, tilt, brows) = (-0.2, 2, 0.35, -5, 0.6)
             gaze = CGSize(width: 0.2, height: -0.8)
+        case .comforting:
+            // Arms open for a hug.
+            (leftArm, rightArm, leftWave, rightWave, pace, mouth) = (0.45, 0.45, 5, 5, 3, 0.5)
+            (cheeks, brows) = (0.25, 0.7)
         case .starting:
             // One arm up and leaning in, ready to set off.
             (leftArm, leftWave, rightWave, pace, mouth, tilt, brows) = (0.1, 3, 14, 12, 0.8, 5, 0.8)

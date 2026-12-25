@@ -93,6 +93,25 @@ struct SyncTests {
         #expect(second.accounts.syncer.status == .saved)
     }
 
+    @Test func aDayHasOneCheckInAcrossPhones() async throws {
+        let (first, second) = (try Phone(backend), try Phone(backend))
+        try first.habits.save(CheckIn(day: monday, energy: .ready))
+        try await first.signIn()
+        try await second.signIn()
+        #expect(try second.habits.checkIn(on: monday)?.energy == .ready)
+
+        try second.habits.save(CheckIn(day: monday, energy: .slow))
+        try await second.settle()
+        try await first.sync()
+        #expect(try first.habits.checkIn(on: monday)?.energy == .slow)
+        #expect(try first.habits.checkIn(on: monday.adding(days: 1)) == nil)
+        #expect(try backend.stored().checkIns.count == 1)
+        #expect(first.accounts.syncer.status == .saved)
+
+        try await first.accounts.signOut()
+        #expect(try first.habits.checkIn(on: monday) == nil)
+    }
+
     @Test func changesMadeOfflineArriveLater() async throws {
         let phone = try Phone(backend)
         let habit = makeHabit()
@@ -314,6 +333,7 @@ struct SupabaseFormatTests {
         #expect(data.completions.first?.entry.value == 4)
         #expect(data.starts.first?.start.durationSeconds == 120)
         #expect(data.firstSteps.first?.step.title == "Open the book")
+        #expect(data.checkIns.map(\.checkIn) == [CheckIn(day: LocalDay("2026-01-05")!, energy: .lowMotivation)])
     }
 
     @Test func sendsWhatSupabaseAccepts() throws {
@@ -332,6 +352,7 @@ struct SupabaseFormatTests {
         #expect(try text(rows: data.completions) == text(sent["completions"]))
         #expect(try text(rows: data.starts) == text(sent["starts"]))
         #expect(try text(rows: data.firstSteps) == text(sent["start_actions"]))
+        #expect(try text(rows: data.checkIns) == text(sent["checkins"]))
     }
 
     @Test func tellsARefusedChangeFromATroubledServer() {
@@ -341,6 +362,7 @@ struct SupabaseFormatTests {
         #expect(meaning("23514") == .rejected("23514: "))
         #expect(meaning("42501") == .rejected("42501: "))
         #expect(meaning("23503") == .habitGone)
+        #expect(meaning("23503", .checkIns) == nil)
         #expect(meaning("23503", .habits) == nil, "the account is gone, not the habit")
         for code in ["PGRST301", "53300", "57014", nil] { #expect(meaning(code) == nil) }
     }

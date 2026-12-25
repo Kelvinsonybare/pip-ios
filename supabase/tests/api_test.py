@@ -15,7 +15,7 @@ import urllib.request
 
 FIXTURE = json.loads((pathlib.Path(__file__).parent / "sync.json").read_text())
 TABLES = {"habits": "habits", "completions": "habit_completions", "starts": "habit_starts",
-          "start_actions": "habit_start_actions"}
+          "start_actions": "habit_start_actions", "checkins": "daily_checkins"}
 
 
 def local_stack():
@@ -66,7 +66,8 @@ def sign_in(email):
 
 def save(token, table, rows):
     columns = ",".join(f'"{key}"' for key in sorted(rows[0]))
-    url = f"{API}/rest/v1/{TABLES[table]}?on_conflict=id&columns={columns}"
+    identity = "user_id,checkin_date" if table == "checkins" else "id"
+    url = f"{API}/rest/v1/{TABLES[table]}?on_conflict={identity}&columns={columns}"
     return call("POST", url, rows, token, "resolution=merge-duplicates,return=minimal")
 
 
@@ -77,7 +78,7 @@ def fetch(token):
 def known(data):
     """Only the columns that the app reads."""
     return {name: sorted(({key: row[key] for key in FIXTURE["sent"][name][0]} for row in rows),
-                         key=lambda row: row["id"]) for name, rows in data.items()}
+                         key=lambda row: row.get("id", "")) for name, rows in data.items()}
 
 
 def main():
@@ -90,7 +91,7 @@ def main():
     expect((status, known(data)), (200, FIXTURE["received"]), "everything comes back")
 
     second, _ = sign_in(f"second-{stamp}@example.com")
-    empty = {"habits": [], "completions": [], "starts": [], "start_actions": []}
+    empty = {"habits": [], "completions": [], "starts": [], "start_actions": [], "checkins": []}
     expect(fetch(second), (200, empty), "somebody else gets none of it")
     status, error = save(second, "habits", FIXTURE["sent"]["habits"])
     expect((status, error["code"]), (403, "42501"), "and cannot take over the rows")

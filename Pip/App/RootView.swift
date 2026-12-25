@@ -3,7 +3,7 @@ import SwiftUI
 /// The whole app is one scene with Pip in it. Screens change around them; Pip
 /// is never replaced, only moved.
 struct RootView: View {
-    enum Stage { case welcome, choose, signIn, home, start, pool, account, habits, edit }
+    enum Stage { case welcome, choose, signIn, comeback, home, checkIn, progress, start, pool, account, habits, edit }
 
     @State private var model: DayModel
     @State private var companion: PipCompanion
@@ -18,6 +18,11 @@ struct RootView: View {
     @State private var editing: Habit?
     /// Where the editor was opened, and where it goes back to.
     @State private var editorOrigin = Stage.home
+    /// What the progress screen shows.
+    @State private var history: History?
+    /// The visit before this one.
+    @State private var lastVisit: LocalDay?
+    private let visits: Visits
     private let reminders: Reminders
     private let accounts: AccountModel?
     private let events: AppEventBus
@@ -30,6 +35,7 @@ struct RootView: View {
         accounts = dependencies.accounts
         reminders = dependencies.reminders
         events = dependencies.events
+        visits = dependencies.visits
         _model = State(initialValue: model)
         _companion = State(initialValue: PipCompanion(events: dependencies.events) { id in
             model.habits.first { $0.id == id }
@@ -59,13 +65,16 @@ struct RootView: View {
         .onChange(of: scenePhase, initial: true) {
             guard scenePhase == .active else { return }
             model.refresh()
+            welcomeBack()
             reminders.refresh()
             accounts?.resume()
         }
         .onChange(of: model.focus == nil) {
             // Paused, deleted, or midnight has passed.
-            if stage == .pool && model.focus == nil { go(.home) }
+            if (stage == .pool || stage == .comeback) && model.focus == nil { go(.home) }
         }
+        // Another device added something, or midnight has passed.
+        .onChange(of: model.changes) { if stage == .progress { history = model.history() } }
         .onChange(of: reminders.opened, initial: true) { showReminded() }
         .task {
             for await event in events.events() where event == .habitsSynced { showSynced() }
@@ -97,14 +106,28 @@ struct RootView: View {
             case .home:
                 HomeView(
                     model: model, companion: companion, gapChanged: move(to:), open: { go(.pool) },
-                    start: {
-                        starting = model.focus
-                        go(.start)
-                    },
+                    start: { start(model.focus) }, checkIn: { go(.checkIn) }, openProgress: openProgress,
                     openAccount: accounts.map { accounts in
                         { go(accounts.phase == .guest ? .signIn : .account) }
                     },
                     openHabits: { go(.habits) }, addHabit: { edit(nil) })
+            case .comeback:
+                if let habit = model.easiestHabit {
+                    ComebackView(
+                        step: model.firstStep(of: habit), habit: habit, companion: companion, gapChanged: move(to:),
+                        start: {
+                            model.select(habit.id)
+                            start(habit)
+                        },
+                        changePlan: { go(.habits) }, close: { go(.home) })
+                }
+            case .checkIn:
+                CheckInView(
+                    current: model.energy, gapChanged: move(to:), close: { go(.home) }, choose: plan)
+            case .progress:
+                if let history {
+                    HistoryView(history: history, companion: companion, gapChanged: move(to:), close: { go(.home) })
+                }
             case .start:
                 if let starting {
                     StartView(
@@ -146,6 +169,35 @@ struct RootView: View {
 
     private func go(_ next: Stage) {
         withAnimation(PipMotion.travel(reduceMotion: reduceMotion)) { stage = next }
+    }
+
+    // MARK: Today
+
+    private func start(_ habit: Habit?) {
+        starting = habit
+        go(.start)
+    }
+
+    private func openProgress() {
+        history = model.history()
+        go(.progress)
+    }
+
+    private func plan(_ energy: Energy) {
+        guard model.checkIn(energy) else { return }
+        companion.agree(energy, about: model.focus)
+        if energy == .lowMotivation, let habit = model.focus, !model.isDone(habit) {
+            start(habit)
+        } else {
+            go(.home)
+        }
+    }
+
+    /// Only from the first screen: whatever else is open is what they came for.
+    private func welcomeBack() {
+        let last = visits.record(model.today)
+        if last != model.today { lastVisit = last }
+        if stage == .home && model.hasBeenAway(since: last) { go(.comeback) }
     }
 
     // MARK: Habits
@@ -200,7 +252,9 @@ struct RootView: View {
         withAnimation(PipMotion.reaction(reduceMotion: reduceMotion)) { model.load() }
         switch stage {
         case .welcome, .choose: if !model.all.isEmpty { go(.home) }
-        case .home, .pool, .habits: if model.all.isEmpty { go(.choose) }
+        // They were busy on another device.
+        case .comeback: if !model.hasBeenAway(since: lastVisit) { go(model.all.isEmpty ? .choose : .home) }
+        case .home, .pool, .habits, .checkIn, .progress: if model.all.isEmpty { go(.choose) }
         case .edit:
             // Deleted on another device while it was open here.
             if let editing, !model.all.contains(where: { $0.id == editing.id }) {
@@ -219,7 +273,7 @@ struct RootView: View {
     private func pip(_ size: CGSize) -> some View {
         let place = placement(size)
         let hop: CGFloat = reduceMotion ? 0 : 1
-        let isCurious = stage == .choose || stage == .signIn || stage == .edit
+        let isCurious = [.choose, .signIn, .edit, .checkIn].contains(stage)
         return PipView(mood: isCurious ? .curious : companion.mood, width: place.width)
             .keyframeAnimator(initialValue: 0.0, trigger: companion.hops) { pip, lift in
                 pip.offset(y: -lift * hop)
@@ -254,12 +308,12 @@ struct RootView: View {
         switch stage {
         case .welcome:
             return Placement(width: size.width * 1.72, putting: PipArt.eyes, at: size.height * 0.42, x: middle)
-        case .choose, .signIn, .home, .start, .account, .habits, .edit:
+        case .choose, .signIn, .comeback, .home, .checkIn, .progress, .start, .account, .habits, .edit:
             // As large as the gap allows, looking over the panel's edge.
             let room = gap.height > 0 ? gap : CGRect(x: 0, y: size.height * 0.18, width: size.width, height: size.height * 0.3)
             let fitted = (room.height - 6) / (PipArt.top - PipArt.waist) * PipArt.width
             // Comes closer to keep somebody company.
-            let widest = size.width * (stage == .start ? 1.15 : 0.9)
+            let widest = size.width * (stage == .start || stage == .comeback ? 1.15 : 0.9)
             return Placement(
                 width: min(fitted, widest), putting: PipArt.waist, at: room.maxY, x: middle)
         case .pool:

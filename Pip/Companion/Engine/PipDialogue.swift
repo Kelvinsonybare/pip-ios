@@ -8,6 +8,7 @@ enum PipDialogue {
     static let halfway = "Look at you go"
     static let begun = "The hard bit's done"
     static let stopped = "Trying counts"
+    static let welcomeBack = "There you are!"
     static let motto = "A little is still a lot"
 
     static func invitation(_ habit: Habit) -> String {
@@ -40,6 +41,25 @@ enum PipDialogue {
         case .violet: "Clever us!"
         case .green: "Heart's full!"
         case .peach: "Floating!"
+        }
+    }
+
+    /// What to do with the day, never how somebody feels.
+    static func plan(_ energy: Energy) -> String {
+        switch energy {
+        case .ready: "Let's go!"
+        case .slow: "Slow is good"
+        case .overwhelmed: "Just this one"
+        case .lowMotivation: offer
+        }
+    }
+
+    /// Only ever compares when that is good news.
+    static func lookBack(_ trend: History.Trend) -> String {
+        switch trend {
+        case .fresh: "We start here"
+        case .steady: "It adds up"
+        case .more: "Even more!"
         }
     }
 

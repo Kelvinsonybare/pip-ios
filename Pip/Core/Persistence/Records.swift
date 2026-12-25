@@ -11,7 +11,7 @@ enum PipSchemaV1: VersionedSchema {
     static var models: [any PersistentModel.Type] {
         [
             HabitRecord.self, EntryRecord.self, StartRecord.self, PendingOperation.self,
-            AccountRecord.self, FirstStepRecord.self,
+            AccountRecord.self, FirstStepRecord.self, CheckInRecord.self,
         ]
     }
 
@@ -102,6 +102,19 @@ enum PipSchemaV1: VersionedSchema {
         }
     }
 
+    @Model
+    final class CheckInRecord {
+        @Attribute(.unique) var id: UUID
+        var day: String
+        var energy: String
+
+        init(_ checkIn: CheckIn) {
+            id = checkIn.id
+            day = checkIn.day.description
+            energy = checkIn.energy.rawValue
+        }
+    }
+
     /// A change waiting to be sent to Supabase, stored in the same save as the
     /// change itself so that neither can exist without the other.
     @Model
@@ -113,7 +126,7 @@ enum PipSchemaV1: VersionedSchema {
         var table: String
         var kind: String
         var rowID: UUID
-        /// The habit the row belongs to; for a habit, the habit itself.
+        /// The habit the row belongs to; the row itself if there is none.
         var habitID: UUID?
         /// The row as JSON, ready to send. `nil` for deletions.
         var payload: Data?
@@ -147,6 +160,7 @@ typealias HabitRecord = PipSchemaV1.HabitRecord
 typealias EntryRecord = PipSchemaV1.EntryRecord
 typealias StartRecord = PipSchemaV1.StartRecord
 typealias FirstStepRecord = PipSchemaV1.FirstStepRecord
+typealias CheckInRecord = PipSchemaV1.CheckInRecord
 typealias PendingOperation = PipSchemaV1.PendingOperation
 typealias AccountRecord = PipSchemaV1.AccountRecord
 
@@ -155,6 +169,13 @@ enum SyncTable: String, CaseIterable, Sendable {
     case entries = "habit_completions"
     case starts = "habit_starts"
     case firstSteps = "habit_start_actions"
+    case checkIns = "daily_checkins"
+
+    /// Whether its rows only exist along with a habit.
+    var belongsToHabit: Bool { self != .habits && self != .checkIns }
+
+    /// The columns that tell whether a row is already there.
+    var identity: String { self == .checkIns ? "user_id,checkin_date" : "id" }
 }
 
 enum SyncKind: String, Sendable {

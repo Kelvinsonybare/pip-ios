@@ -17,9 +17,17 @@ final class DayModel {
     /// Today's.
     private(set) var habits: [Habit] = []
     private(set) var focusID: UUID?
+    /// How they want to go about today, if they said.
+    private(set) var energy: Energy?
+    /// Every habit is in view after all, on a lighter day.
+    private(set) var isShowingAll = false
+    /// Goes up whenever there may be something else to show.
+    private(set) var changes = 0
     var saveFailed = false
 
     private var values: [UUID: [LocalDay: Int]] = [:]
+    /// Today's habits, the ones that go best first.
+    private var easiest: [UUID] = []
     /// The ones that were chosen, not suggested.
     private var firstSteps: [UUID: String] = [:]
     @ObservationIgnored private let repository: any HabitRepository
@@ -34,8 +42,23 @@ final class DayModel {
 
     /// The habit the dashboard is about.
     var focus: Habit? { habits.first { $0.id == focusID } }
-    var others: [Habit] { habits.filter { $0.id != focusID } }
-    var doneCount: Int { habits.count { isDone($0) } }
+    var others: [Habit] { kept.filter { $0.id != focusID } }
+    var doneCount: Int { kept.count { isDone($0) } }
+
+    /// The habits that today is about. On a lighter day these are the ones that go
+    /// best, and whatever is done anyway.
+    var kept: [Habit] {
+        guard !isShowingAll, let limit = energy?.limit, habits.count > limit else { return habits }
+        let chosen = easiest.prefix(limit)
+        return habits.filter { chosen.contains($0.id) || isDone($0) }
+    }
+    /// Whether some habits can wait.
+    var isLighter: Bool { kept.count < habits.count }
+    /// The one to suggest first.
+    var easiestHabit: Habit? {
+        let open = easiest.compactMap { id in habits.first { $0.id == id } }
+        return open.first { !isDone($0) } ?? open.first
+    }
 
     func value(_ habit: Habit, on day: LocalDay? = nil) -> Int {
         values[habit.id]?[day ?? today] ?? 0
@@ -68,17 +91,66 @@ final class DayModel {
             habits = all.filter { $0.isScheduled(on: today) }
             firstSteps = Dictionary(uniqueKeysWithValues: try repository.firstSteps().map { ($0.habitID, $0.title) })
             values = [:]
-            for entry in try repository.entries(from: today.adding(days: -6), through: today) {
+            for entry in try repository.entries(from: today.adding(days: -Self.memory), through: today) {
                 values[entry.habitID, default: [:]][entry.day] = entry.value
             }
+            energy = try repository.checkIn(on: today)?.energy
+            easiest = habitsByEase()
         }
-        if focus == nil { focusID = (habits.first { !isDone($0) } ?? habits.first)?.id }
+        chooseFocus()
+        changes += 1
+    }
+
+    /// How many days back matter for today.
+    private static let memory = 28
+
+    private func habitsByEase() -> [UUID] {
+        let days = (1...Self.memory).map { today.adding(days: -$0) }
+        var wins: [UUID: Int] = [:]
+        for habit in habits { wins[habit.id] = days.count { value(habit, on: $0) >= habit.goal.target } }
+        // In the usual order when they go equally well.
+        return habits.enumerated().sorted { first, second in
+            let (a, b) = (wins[first.element.id] ?? 0, wins[second.element.id] ?? 0)
+            return a == b ? first.offset < second.offset : a > b
+        }.map(\.element.id)
+    }
+
+    /// Stays with the habit in view for as long as it is there.
+    private func chooseFocus() {
+        let kept = kept
+        guard !kept.contains(where: { $0.id == focusID }) else { return }
+        focusID = (kept.first { !isDone($0) } ?? kept.first)?.id
+    }
+
+    /// Everything there is to look back on.
+    func history() -> History {
+        var (entries, starts): ([HabitEntry], [HabitStart]) = ([], [])
+        attempt {
+            entries = try repository.entries(from: .distantPast, through: today)
+            starts = try all.flatMap { try repository.starts(habitID: $0.id) }
+        }
+        return History(habits: all, entries: entries, starts: starts, today: today)
+    }
+
+    /// Whether somebody who was here on `last` has been away since: at least two
+    /// days went by on which something was planned and nothing was done. One day is
+    /// just a day.
+    func hasBeenAway(since last: LocalDay?) -> Bool {
+        guard let last, easiestHabit != nil else { return false }
+        var quiet = 0
+        for offset in 1...Self.memory {
+            let day = today.adding(days: -offset)
+            if day <= last || all.contains(where: { value($0, on: day) > 0 }) { break }
+            if all.contains(where: { $0.isScheduled(on: day) }) { quiet += 1 }
+        }
+        return quiet >= 2 && !habits.contains { value($0) > 0 }
     }
 
     /// Call when the app comes back; the day may have changed meanwhile.
     func refresh(today: LocalDay = LocalDay(.now)) {
         guard today != self.today else { return }
         self.today = today
+        isShowingAll = false
         load()
     }
 
@@ -118,8 +190,24 @@ final class DayModel {
 
     /// Does nothing if the habit is not for today.
     func select(_ id: UUID) {
-        if habits.contains(where: { $0.id == id }) { focusID = id }
+        guard habits.contains(where: { $0.id == id }) else { return }
+        focusID = id
+        if !kept.contains(where: { $0.id == id }) { isShowingAll = true }
     }
+
+    // MARK: Checking in
+
+    /// - Returns: whether it was saved.
+    func checkIn(_ energy: Energy) -> Bool {
+        guard attempt({ try repository.save(CheckIn(day: today, energy: energy)) }) else { return false }
+        self.energy = energy
+        isShowingAll = false
+        focusID = nil
+        chooseFocus()
+        return true
+    }
+
+    func showAll() { isShowingAll = true }
 
     // MARK: Starting
 

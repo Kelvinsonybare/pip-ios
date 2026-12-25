@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(50);
+select plan(52);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('aaaaaaaa-0000-0000-0000-000000000000', 'a@example.com', '{"full_name": "Ada"}'),
@@ -91,6 +91,14 @@ select throws_ok($$insert into habit_categories (name, icon, is_default)
 select is_empty($$update habit_categories set name = 'Hacked' returning 1$$,
   'cannot edit built-in categories');
 
+-- Check-ins
+insert into daily_checkins (checkin_date, energy_selection) values ('2026-01-02', 'overwhelmed');
+select lives_ok($$insert into daily_checkins (checkin_date, energy_selection) values ('2026-01-02', 'ready')
+  on conflict (user_id, checkin_date) do update set energy_selection = excluded.energy_selection$$,
+  'a check-in can be changed');
+select throws_ok($$insert into daily_checkins (checkin_date, energy_selection) values ('2026-01-03', 'lazy')$$,
+  '23514', null, 'but only to something kind');
+
 -- The first step of somebody's own
 select lives_ok($$insert into habit_start_actions (habit_id, title, is_default)
   values ('a1000000-0000-0000-0000-000000000000', 'Open the book', true)$$, 'a habit can have its own first step');
@@ -108,7 +116,7 @@ execute send_completion(1);
 select lives_ok('execute send_completion(3)', 'the same row can be sent twice');
 select results_eq($$
   select key, jsonb_array_length(value) from jsonb_each(my_habit_data()) order by key
-$$, $$values ('completions', 2), ('habits', 4), ('start_actions', 1), ('starts', 1)$$, 'everything arrives in one answer');
+$$, $$values ('checkins', 1), ('completions', 2), ('habits', 4), ('start_actions', 1), ('starts', 1)$$, 'everything arrives in one answer');
 select is(
   (select c ->> 'value' from jsonb_array_elements(my_habit_data() -> 'completions') as c
    where c ->> 'scheduled_date' = '2026-01-04'), '3', 'with the latest value');
@@ -131,7 +139,7 @@ select throws_ok($$
   values ('a1000000-0000-0000-0000-000000000000', '2026-01-03')
 $$, '23503', null, 'cannot attach a completion to someone else''s habit');
 
-select is(my_habit_data(), '{"habits": [], "completions": [], "starts": [], "start_actions": []}'::jsonb,
+select is(my_habit_data(), '{"habits": [], "completions": [], "starts": [], "start_actions": [], "checkins": []}'::jsonb,
   'and gets none of it when syncing');
 
 -- Deleting an account

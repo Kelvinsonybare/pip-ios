@@ -2,8 +2,8 @@
 
 A companion-led habit app for iOS that makes it easier to start, continue and start again.
 
-**Status:** the main screens (welcome, choosing habits, today, filling one up), starting small, making and
-changing habits, reminders, accounts and syncing.
+**Status:** the main screens (welcome, choosing habits, today, filling one up), starting small, checking in,
+coming back after a while, progress, making and changing habits, reminders, accounts and syncing.
 
 ## Run it
 
@@ -87,6 +87,9 @@ View → HabitRepository → SwiftData: the change + a queued operation, in one 
 - **Starting and completing are separate** in the app, on the device and in the database. `StartAction` suggests a
   first step that is smaller than the habit; one that somebody writes themselves is stored in `habit_start_actions`.
   When the two minutes are over the habit is still open, until they say it is done.
+- **A lighter day** keeps the habits that go best in view, and puts the rest one tap away. It never changes a goal.
+- **Coming back** means that two or more planned days went by without a visit or anything done. Pip then suggests one
+  small thing. Nowhere does the app count what was missed; `History` only knows what was done.
 - **Days are `LocalDay`, not `Date`**, so a completion stays on its day when the user changes time zone.
 
 | Folder | Contents |

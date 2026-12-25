@@ -113,10 +113,10 @@ struct HabitFirstStep: Identifiable, Equatable, Sendable {
     }
 }
 
-private extension UUID {
-    /// The id of something that a habit has only one of. It is the same on every
-    /// device (a version 5 UUID), so two phones that add it offline still mean the
-    /// same row.
+extension UUID {
+    /// The id of something that there is only one of, within what has this id. It is
+    /// the same on every device (a version 5 UUID), so two phones that add it offline
+    /// still mean the same row.
     func id(for name: String) -> UUID {
         var hash = Insecure.SHA1()
         withUnsafeBytes(of: uuid) { hash.update(bufferPointer: $0) }

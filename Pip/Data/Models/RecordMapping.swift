@@ -75,6 +75,19 @@ extension FirstStepRecord: MappedRecord {
     func read() throws -> HabitFirstStep { HabitFirstStep(habitID: habitID, title: title) }
 }
 
+extension CheckInRecord: MappedRecord {
+    func write(_ checkIn: CheckIn) {
+        if id != checkIn.id { id = checkIn.id }
+        day = checkIn.day.description
+        energy = checkIn.energy.rawValue
+    }
+
+    func read() throws -> CheckIn {
+        guard let day = LocalDay(day), let energy = Energy(rawValue: energy) else { throw CorruptRecord(id: id) }
+        return CheckIn(day: day, energy: energy)
+    }
+}
+
 extension Habit {
     init(record: HabitRecord) throws {
         let config = HabitFrequency.Config(
