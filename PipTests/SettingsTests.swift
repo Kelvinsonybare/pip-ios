@@ -50,6 +50,6 @@ struct HabitExportTests {
         #expect(item.firstStep == "Open the book" && item.isPaused && item.since == monday)
         #expect(item.done == [.init(day: monday, amount: 4), .init(day: monday.adding(days: 4), amount: 10)])
         #expect(item.started.map(\.seconds) == [120])
-        #expect(item.started.allSatisfy(\.didFirstStep))
+        #expect(item.started.map(\.didFirstStep) == [true])
     }
 }

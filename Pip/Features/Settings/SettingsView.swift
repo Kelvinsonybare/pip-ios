@@ -58,7 +58,7 @@ struct SettingsView: View {
 
     private func toggle(_ title: LocalizedStringKey, _ detail: LocalizedStringKey, isOn: Binding<Bool>) -> some View {
         Toggle(isOn: isOn) { words(title, detail) }
-            .tint(HabitTheme.slate.strong)
+            .tint(HabitTheme.water.strong)
             .frame(minHeight: 60)
     }
 
