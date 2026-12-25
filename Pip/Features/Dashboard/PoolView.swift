@@ -115,11 +115,12 @@ struct PoolView<Figure: View>: View {
                     .font(PipTypography.body)
                     .foregroundStyle(PipColor.inkSoft)
                 Spacer()
-                Text(isOnce ? "Tap when it's done" : "Tap to add \(habit.goal.step.formatted())")
-                    .font(PipTypography.bubble)
-                    .foregroundStyle(PipColor.ink)
-                    .opacity(value > 0 ? 0 : 1)
-                    .frame(maxWidth: .infinity)
+                if value == 0 {
+                    Text(isOnce ? "Tap when it's done" : "Tap to add \(habit.goal.step.formatted())")
+                        .font(PipTypography.bubble)
+                        .foregroundStyle(PipColor.ink)
+                        .frame(maxWidth: .infinity)
+                }
             }
             // Taps on the words belong to the water behind them.
             .allowsHitTesting(false)
