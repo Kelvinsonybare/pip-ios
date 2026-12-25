@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(52);
+select plan(63);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('aaaaaaaa-0000-0000-0000-000000000000', 'a@example.com', '{"full_name": "Ada"}'),
@@ -121,6 +121,18 @@ select is(
   (select c ->> 'value' from jsonb_array_elements(my_habit_data() -> 'completions') as c
    where c ->> 'scheduled_date' = '2026-01-04'), '3', 'with the latest value');
 
+insert into habit_categories (user_id, name, icon) values (auth.uid(), 'Garden', '🌱');
+select is((select count(distinct t)::int from (
+  select 'habits' as t from habits where user_id = auth.uid()
+  union all select 'habit_completions' as t from habit_completions where user_id = auth.uid()
+  union all select 'habit_starts' as t from habit_starts where user_id = auth.uid()
+  union all select 'habit_start_actions' as t from habit_start_actions where user_id = auth.uid()
+  union all select 'habit_categories' as t from habit_categories where user_id = auth.uid()
+  union all select 'daily_checkins' as t from daily_checkins where user_id = auth.uid()
+  union all select 'notification_preferences' as t from notification_preferences where user_id = auth.uid()
+  union all select 'pip_interaction_history' as t from pip_interaction_history where user_id = auth.uid()
+  union all select 'user_rewards' as t from user_rewards where user_id = auth.uid()) as mine), 9, 'user A has something in every table of their own');
+
 -- User B sees and changes nothing of A's
 set local request.jwt.claims = '{"sub": "bbbbbbbb-0000-0000-0000-000000000000", "role": "authenticated"}';
 
@@ -141,6 +153,33 @@ $$, '23503', null, 'cannot attach a completion to someone else''s habit');
 
 select is(my_habit_data(), '{"habits": [], "completions": [], "starts": [], "start_actions": [], "checkins": []}'::jsonb,
   'and gets none of it when syncing');
+
+select is_empty($$
+  select 'habits' as t from habits where user_id is distinct from auth.uid()
+  union all select 'habit_completions' as t from habit_completions where user_id is distinct from auth.uid()
+  union all select 'habit_starts' as t from habit_starts where user_id is distinct from auth.uid()
+  union all select 'habit_start_actions' as t from habit_start_actions where user_id is distinct from auth.uid()
+  union all select 'habit_categories' as t from habit_categories where user_id is distinct from auth.uid() and not is_default
+  union all select 'daily_checkins' as t from daily_checkins where user_id is distinct from auth.uid()
+  union all select 'notification_preferences' as t from notification_preferences where user_id is distinct from auth.uid()
+  union all select 'pip_interaction_history' as t from pip_interaction_history where user_id is distinct from auth.uid()
+  union all select 'user_rewards' as t from user_rewards where user_id is distinct from auth.uid()
+$$, 'nothing in any table is visible to someone else');
+select is_empty('update habit_completions set value = 9 returning 1', 'cannot change completions');
+select is_empty('delete from habit_starts returning 1', 'nor delete starts');
+select is_empty($$update habit_start_actions set title = 'Hacked' returning 1$$, 'nor change first steps');
+select is_empty($$update daily_checkins set energy_selection = 'ready' returning 1$$, 'nor check-ins');
+select is_empty($$update habit_categories set name = 'Hacked' returning 1$$, 'nor categories');
+select throws_ok($$insert into daily_checkins (user_id, checkin_date, energy_selection)
+  values ('aaaaaaaa-0000-0000-0000-000000000000', '2026-01-09', 'ready')$$, '42501', null,
+  'cannot check in for someone else');
+select throws_ok($$insert into habit_starts (habit_id, start_type)
+  values ('a1000000-0000-0000-0000-000000000000', 'full')$$, '23503', null, 'cannot start their habit');
+select throws_ok($$insert into habit_start_actions (habit_id, title)
+  values ('a1000000-0000-0000-0000-000000000000', 'Hacked')$$, '23503', null, 'nor give it a first step');
+select throws_ok($$insert into habits (id, name, category, icon, frequency_type, start_date)
+  values ('a1000000-0000-0000-0000-000000000000', 'Hacked', 'Fitness', 'x', 'daily', '2026-01-01')
+  on conflict (id) do update set name = excluded.name$$, '42501', null, 'cannot take over a habit by its id');
 
 -- Deleting an account
 select delete_account();

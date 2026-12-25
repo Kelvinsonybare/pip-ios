@@ -19,7 +19,7 @@ struct StartView: View {
     /// To the habit itself.
     let goOn: () -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.reduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var phase = Phase.offer
     @State private var isTimed: Bool

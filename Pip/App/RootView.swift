@@ -3,7 +3,7 @@ import SwiftUI
 /// The whole app is one scene with Pip in it. Screens change around them; Pip
 /// is never replaced, only moved.
 struct RootView: View {
-    enum Stage { case welcome, choose, signIn, comeback, home, checkIn, progress, start, pool, account, habits, edit }
+    enum Stage { case welcome, choose, signIn, comeback, home, checkIn, progress, start, pool, settings, account, habits, edit }
 
     @State private var model: DayModel
     @State private var companion: PipCompanion
@@ -22,12 +22,15 @@ struct RootView: View {
     @State private var history: History?
     /// The visit before this one.
     @State private var lastVisit: LocalDay?
+    /// Made when the settings open.
+    @State private var export: HabitExport?
     private let visits: Visits
+    private let preferences: Preferences
     private let reminders: Reminders
     private let accounts: AccountModel?
     private let events: AppEventBus
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) private var phoneReducesMotion
     @Environment(\.scenePhase) private var scenePhase
 
     init(dependencies: AppDependencies) {
@@ -36,12 +39,15 @@ struct RootView: View {
         reminders = dependencies.reminders
         events = dependencies.events
         visits = dependencies.visits
+        preferences = dependencies.preferences
         _model = State(initialValue: model)
         _companion = State(initialValue: PipCompanion(events: dependencies.events) { id in
             model.habits.first { $0.id == id }
         })
         _stage = State(initialValue: model.all.isEmpty ? .welcome : .home)
     }
+
+    private var reduceMotion: Bool { phoneReducesMotion || !preferences.isAnimated }
 
     var body: some View {
         GeometryReader { safe in
@@ -57,6 +63,8 @@ struct RootView: View {
             .coordinateSpace(.named("root"))
             .ignoresSafeArea()
         }
+        .environment(\.reduceMotion, reduceMotion)
+        .preferredColorScheme(preferences.appearance.colorScheme)
         .alert("That didn't save", isPresented: $model.saveFailed) {
             Button("OK") {}
         } message: {
@@ -75,6 +83,7 @@ struct RootView: View {
         }
         // Another device added something, or midnight has passed.
         .onChange(of: model.changes) { if stage == .progress { history = model.history() } }
+        .onChange(of: preferences.isReminding) { reminders.refresh() }
         .onChange(of: reminders.opened, initial: true) { showReminded() }
         .task {
             for await event in events.events() where event == .habitsSynced { showSynced() }
@@ -107,9 +116,7 @@ struct RootView: View {
                 HomeView(
                     model: model, companion: companion, gapChanged: move(to:), open: { go(.pool) },
                     start: { start(model.focus) }, checkIn: { go(.checkIn) }, openProgress: openProgress,
-                    openAccount: accounts.map { accounts in
-                        { go(accounts.phase == .guest ? .signIn : .account) }
-                    },
+                    openSettings: openSettings,
                     openHabits: { go(.habits) }, addHabit: { edit(nil) })
             case .comeback:
                 if let habit = model.easiestHabit {
@@ -151,10 +158,15 @@ struct RootView: View {
                 HabitEditorView(
                     habit: editing, firstStep: editing.flatMap(model.chosenFirstStep), today: model.today, remindersAreOff: reminders.isDenied, gapChanged: move(to:),
                     close: { go(editorOrigin) }, save: save, delete: delete)
+            case .settings:
+                SettingsView(
+                    preferences: preferences, remindersAreOff: reminders.isDenied, account: accounts?.phase, export: export,
+                    gapChanged: move(to:), close: { go(model.all.isEmpty ? .choose : .home) },
+                    openAccount: { go(accounts?.phase == .guest ? .signIn : .account) })
             case .account:
                 if let accounts {
                     AccountView(
-                        accounts: accounts, gapChanged: move(to:), close: { go(.home) }, signIn: { go(.signIn) }
+                        accounts: accounts, gapChanged: move(to:), close: openSettings, signIn: { go(.signIn) }
                     ) {
                         model.load()
                         reminders.refresh()
@@ -181,6 +193,11 @@ struct RootView: View {
     private func openProgress() {
         history = model.history()
         go(.progress)
+    }
+
+    private func openSettings() {
+        export = model.export()
+        go(.settings)
     }
 
     private func plan(_ energy: Energy) {
@@ -217,6 +234,8 @@ struct RootView: View {
 
     private func save(_ habit: Habit, firstStep: String?) {
         guard model.save(habit, firstStep: firstStep) else { return }
+        // They just asked for one, so they want them again.
+        if habit.reminderTime != nil && habit.reminderTime != editing?.reminderTime { preferences.isReminding = true }
         // When starting out, what was picked on the screen before comes along.
         if editorOrigin == .choose { addChosen() }
         let isToday = model.focusID == habit.id
@@ -264,7 +283,7 @@ struct RootView: View {
             if let starting, !model.all.contains(where: { $0.id == starting.id }) {
                 go(model.all.isEmpty ? .choose : .home)
             }
-        case .signIn, .account: break
+        case .signIn, .settings, .account: break
         }
     }
 
@@ -273,7 +292,7 @@ struct RootView: View {
     private func pip(_ size: CGSize) -> some View {
         let place = placement(size)
         let hop: CGFloat = reduceMotion ? 0 : 1
-        let isCurious = [.choose, .signIn, .edit, .checkIn].contains(stage)
+        let isCurious = [.choose, .signIn, .edit, .checkIn, .settings].contains(stage)
         return PipView(mood: isCurious ? .curious : companion.mood, width: place.width)
             .keyframeAnimator(initialValue: 0.0, trigger: companion.hops) { pip, lift in
                 pip.offset(y: -lift * hop)
@@ -308,7 +327,7 @@ struct RootView: View {
         switch stage {
         case .welcome:
             return Placement(width: size.width * 1.72, putting: PipArt.eyes, at: size.height * 0.42, x: middle)
-        case .choose, .signIn, .comeback, .home, .checkIn, .progress, .start, .account, .habits, .edit:
+        case .choose, .signIn, .comeback, .home, .checkIn, .progress, .start, .settings, .account, .habits, .edit:
             // As large as the gap allows, looking over the panel's edge.
             let room = gap.height > 0 ? gap : CGRect(x: 0, y: size.height * 0.18, width: size.width, height: size.height * 0.3)
             let fitted = (room.height - 6) / (PipArt.top - PipArt.waist) * PipArt.width

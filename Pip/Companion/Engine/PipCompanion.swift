@@ -17,15 +17,22 @@ final class PipCompanion {
     private(set) var hops = 0
 
     @ObservationIgnored private let habit: (UUID) -> Habit?
+    @ObservationIgnored private let pause: @MainActor (Duration) async -> Void
     /// What Pip goes back to after a reaction.
     @ObservationIgnored private var resting = PipMood.waving
     @ObservationIgnored private var settling: Task<Void, Never>?
     @ObservationIgnored private var tickles = 0
     @ObservationIgnored private var lookingAt: UUID?
 
-    /// - Parameter habit: looks up the habit that an event is about.
-    init(events: AppEventBus, habit: @escaping (UUID) -> Habit?) {
+    /// - Parameters:
+    ///   - habit: looks up the habit that an event is about.
+    ///   - pause: waits for a reaction to end.
+    init(
+        events: AppEventBus, pause: @escaping @MainActor (Duration) async -> Void = { try? await Task.sleep(for: $0) },
+        habit: @escaping (UUID) -> Habit?
+    ) {
         self.habit = habit
+        self.pause = pause
         let stream = events.events()
         // Ends by itself once Pip is gone.
         Task { [weak self] in
@@ -134,8 +141,8 @@ final class PipCompanion {
         self.line = line
         hops += 1
         settling?.cancel()
-        settling = Task { [weak self] in
-            try? await Task.sleep(for: duration)
+        settling = Task { [weak self, pause] in
+            await pause(duration)
             guard !Task.isCancelled else { return }
             guard let self else { return }
             self.mood = self.resting

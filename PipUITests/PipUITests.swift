@@ -151,6 +151,95 @@ final class PipUITests: XCTestCase {
         XCTAssert(app.buttons["add"].waitForExistence(timeout: patience))
     }
 
+    func testSettings() throws {
+        launch("-pip-history")
+        XCTAssert(app.buttons["Settings"].waitForExistence(timeout: patience))
+        XCTAssertNotEqual(try middle(), try middle(after: 0.7), "Pip moves")
+
+        app.buttons["Settings"].tap()
+        XCTAssert(app.buttons["Dark"].waitForExistence(timeout: patience))
+        picture("43-settings")
+        XCTAssert(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Save a copy'")).firstMatch.exists)
+        let animations = app.switches.matching(NSPredicate(format: "label BEGINSWITH 'Animations'")).firstMatch
+        flip(animations)
+        XCTAssert(animations.wait(for: \.stringValue, toEqual: "0", timeout: patience))
+        app.buttons["Dark"].tap()
+        XCTAssert(app.buttons["Dark"].wait(for: \.isSelected, toEqual: true, timeout: patience))
+        app.buttons["Close"].tap()
+
+        XCTAssert(app.buttons["add"].waitForExistence(timeout: patience))
+        XCTAssertEqual(try middle(after: 2), try middle(after: 2), "nothing moves")
+        // Everything still works without moving.
+        app.buttons["week"].tap()
+        let pool = app.descendants(matching: .any)["pool"]
+        XCTAssert(pool.waitForExistence(timeout: patience))
+        pool.tap()
+        XCTAssertEqual(pool.value as? String, "3 of 6 Glasses")
+        picture("46-still-pool", after: 2)
+        XCTAssertEqual(try middle(), try middle(after: 2), "nor does the water")
+    }
+
+    /// A reminder from iOS itself, tapped once it arrives.
+    func testReminderArrives() {
+        app.launchArguments.append("-pip-real-reminders")
+        launch("-pip-history")
+        let phone = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = phone.buttons["Allow"]
+        // Asked only once for each installation.
+        if allow.waitForExistence(timeout: patience) { allow.tap() }
+        XCTAssert(app.buttons["start"].waitForExistence(timeout: patience))
+        XCTAssertEqual(app.buttons["start"].label, "Start small: Take one sip")
+        XCUIDevice.shared.press(.home)
+
+        let reminder = phone.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS 'Just one bit?'")).firstMatch
+        XCTAssert(reminder.waitForExistence(timeout: 240), "no reminder came")
+        picture("47-reminder", of: phone, after: 0)
+        reminder.tap()
+        XCTAssert(app.wait(for: .runningForeground, timeout: patience))
+        XCTAssert(app.buttons["start"].wait(for: \.label, toEqual: "Start small: Read one page", timeout: patience))
+    }
+
+    /// Apple's own checks: contrast, labels, tap areas, and text that is cut off or
+    /// doesn't grow.
+    func testAccessibility() throws {
+        var problems: [String] = []
+        func audit(_ screen: String) throws {
+            // Until Pip and the screens have settled.
+            Thread.sleep(forTimeInterval: 2)
+            try app.performAccessibilityAudit { issue in
+                let element = issue.element.map { "\($0.elementType.rawValue) '\($0.label)' \($0.frame)" } ?? "?"
+                problems.append("\(screen): \(issue.compactDescription) \(element)")
+                return true
+            }
+        }
+        func open(_ button: XCUIElement, _ screen: String) throws {
+            XCTAssert(button.waitForExistence(timeout: patience), screen)
+            button.tap()
+            try audit(screen)
+        }
+
+        launch("-pip-history")
+        XCTAssert(app.buttons["add"].waitForExistence(timeout: patience))
+        try audit("home")
+        try open(app.buttons["today"], "check-in")
+        app.buttons["Skip"].tap()
+        try open(app.buttons["Progress"], "progress")
+        app.buttons["Close"].tap()
+        try open(app.buttons["start"], "start")
+        app.buttons["Close"].tap()
+        try open(app.buttons["week"], "pool")
+        app.buttons["Back"].tap()
+        try open(app.buttons["All habits"], "habits")
+        try open(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Read'")).firstMatch, "editor")
+        app.buttons["Close"].tap()
+        XCTAssert(app.buttons["New habit"].waitForExistence(timeout: patience))
+        app.buttons["Close"].tap()
+        try open(app.buttons["Settings"], "settings")
+        try open(app.buttons["account"], "sign in")
+        XCTAssertEqual(problems, [], problems.joined(separator: "\n"))
+    }
+
     func testAccount() {
         launch("-pip-new")
         let returning = app.buttons["I already have a Pip"]
@@ -171,7 +260,7 @@ final class PipUITests: XCTestCase {
         app.buttons["Sign in"].tap()
 
         XCTAssert(app.staticTexts["1 of 4 habits done today"].waitForExistence(timeout: patience), "their habits")
-        app.buttons["Your account"].tap()
+        openAccount()
         XCTAssert(app.staticTexts["Everything is saved"].waitForExistence(timeout: patience))
         picture("17-account")
 
@@ -268,8 +357,11 @@ final class PipUITests: XCTestCase {
         XCTAssert(app.buttons["Previous month"].waitForExistence(timeout: patience))
         picture("40-dark-progress")
         app.buttons["Close"].tap()
-        XCTAssert(app.buttons["Your account"].waitForExistence(timeout: patience))
-        app.buttons["Your account"].tap()
+        XCTAssert(app.buttons["Settings"].waitForExistence(timeout: patience))
+        app.buttons["Settings"].tap()
+        XCTAssert(app.buttons["account"].waitForExistence(timeout: patience))
+        picture("44-dark-settings")
+        app.buttons["account"].tap()
         XCTAssert(app.buttons["Not now"].waitForExistence(timeout: patience))
         picture("19-dark-sign-in")
         app.buttons["Not now"].tap()
@@ -292,7 +384,7 @@ final class PipUITests: XCTestCase {
         XCTAssert(app.buttons["Start small"].waitForExistence(timeout: patience))
         picture("34-large-offer")
         app.buttons["Close"].tap()
-        XCTAssert(app.buttons["Your account"].waitForExistence(timeout: patience))
+        XCTAssert(app.buttons["today"].waitForExistence(timeout: patience))
         app.buttons["today"].tap()
         XCTAssert(app.buttons["Skip"].waitForExistence(timeout: patience))
         picture("41-large-check-in")
@@ -302,8 +394,11 @@ final class PipUITests: XCTestCase {
         XCTAssert(app.buttons["Previous month"].waitForExistence(timeout: patience))
         picture("42-large-progress")
         app.buttons["Close"].tap()
-        XCTAssert(app.buttons["Your account"].waitForExistence(timeout: patience))
-        app.buttons["Your account"].tap()
+        XCTAssert(app.buttons["Settings"].waitForExistence(timeout: patience))
+        app.buttons["Settings"].tap()
+        XCTAssert(app.buttons["account"].waitForExistence(timeout: patience))
+        picture("45-large-settings")
+        app.buttons["account"].tap()
         XCTAssert(app.buttons["Not now"].waitForExistence(timeout: patience))
         picture("20-large-sign-in")
         app.buttons["Not now"].tap()
@@ -315,6 +410,28 @@ final class PipUITests: XCTestCase {
         picture("27-large-change-habit")
         app.swipeUp()
         picture("28-large-change-habit-end")
+    }
+
+    private func openAccount() {
+        XCTAssert(app.buttons["Settings"].waitForExistence(timeout: patience))
+        app.buttons["Settings"].tap()
+        XCTAssert(app.buttons["account"].waitForExistence(timeout: patience))
+        app.buttons["account"].tap()
+    }
+
+    /// iOS may wrap the switch itself in one for the whole row.
+    private func flip(_ row: XCUIElement) {
+        XCTAssert(row.waitForExistence(timeout: patience))
+        (row.switches.firstMatch.exists ? row.switches.firstMatch : row).tap()
+    }
+
+    /// The screen without the clock at the top and the line at the bottom.
+    private func middle(after seconds: TimeInterval = 0) throws -> Data {
+        Thread.sleep(forTimeInterval: seconds)
+        let screen = try XCTUnwrap(app.screenshot().image.cgImage)
+        let (width, height) = (CGFloat(screen.width), CGFloat(screen.height))
+        let part = try XCTUnwrap(screen.cropping(to: CGRect(x: 0, y: height * 0.1, width: width, height: height * 0.84)))
+        return try XCTUnwrap(UIImage(cgImage: part).pngData())
     }
 
     private func launch(_ argument: String) {
@@ -329,11 +446,15 @@ final class PipUITests: XCTestCase {
         field.typeText(text)
     }
 
-    private func picture(_ name: String, after seconds: TimeInterval = 1.5) {
+    private func picture(_ name: String, of shown: XCUIApplication? = nil, after seconds: TimeInterval = 1.5) {
         Thread.sleep(forTimeInterval: seconds)
-        let attachment = XCTAttachment(screenshot: app.screenshot())
+        let attachment = XCTAttachment(screenshot: (shown ?? app).screenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
     }
+}
+
+private extension XCUIElement {
+    var stringValue: String? { value as? String }
 }

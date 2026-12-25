@@ -35,11 +35,42 @@ jobs:
               case "$file" in *.png) cp "raw/$file" "screenshots/${name%%_*}.png" ;; esac
             done
           ls screenshots
+      - name: Temporary previews
+        if: ${{ !cancelled() }}
+        run: |
+          for f in screenshots/*.png; do
+            sips -Z 1000 -s format jpeg -s formatOptions 70 "$f" --out p.jpg >/dev/null
+            echo "@@$(basename "$f" .png)"; base64 -b 4000 -i p.jpg; echo "@@end"
+          done
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
           name: screenshots
           path: screenshots
+
+  # What goes to TestFlight, but for the signature.
+  release:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Archive
+        run: |
+          set -o pipefail
+          xcodebuild archive -onlyUsePackageVersionsFromResolvedFile \
+            -project Pip.xcodeproj -scheme Pip -destination "generic/platform=iOS" \
+            -archivePath Pip.xcarchive -derivedDataPath build CODE_SIGNING_ALLOWED=NO |
+            grep -E 'error:|warning:|ARCHIVE'
+      - name: Check what is in it
+        run: |
+          app=Pip.xcarchive/Products/Applications/Pip.app
+          plutil -lint "$app/PrivacyInfo.xcprivacy"
+          test "$(plutil -extract ITSAppUsesNonExemptEncryption raw "$app/Info.plist")" = false
+          test -d Pip.xcarchive/dSYMs/Pip.app.dSYM
+          if strings "$app/Pip" | grep -e -pip-real-reminders; then
+            echo "::error::The demo is in the release"; exit 1
+          fi
+          du -sh "$app"
 
   database:
     runs-on: ubuntu-latest

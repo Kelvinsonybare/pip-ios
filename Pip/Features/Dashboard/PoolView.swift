@@ -11,7 +11,7 @@ struct PoolView<Figure: View>: View {
     /// the surface.
     @ViewBuilder let pip: Figure
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.reduceMotion) private var reduceMotion
     @State private var isFilled = false
     @State private var splash = 0.0
 

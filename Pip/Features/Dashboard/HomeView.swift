@@ -9,12 +9,11 @@ struct HomeView: View {
     let start: () -> Void
     let checkIn: () -> Void
     let openProgress: () -> Void
-    /// `nil` when there are no accounts.
-    let openAccount: (() -> Void)?
+    let openSettings: () -> Void
     let openHabits: () -> Void
     let addHabit: () -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.reduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -74,10 +73,8 @@ struct HomeView: View {
                     .animation(.snappy, value: model.doneCount)
                     .accessibilityLabel("\(model.doneCount) of \(model.kept.count) habits done today")
             }
-            if let openAccount {
-                RoundButton(symbol: "person.fill", label: "Your account", action: openAccount)
-                    .padding(.leading, PipSpacing.small)
-            }
+            RoundButton(symbol: "gearshape.fill", label: "Settings", action: openSettings)
+                .padding(.leading, PipSpacing.small)
         }
     }
 

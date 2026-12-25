@@ -54,7 +54,7 @@ struct PageLayout<Header: View, Gap: View, Panel: View>: View {
 
 /// Gives way slightly under the finger.
 struct PressableButtonStyle: ButtonStyle {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.reduceMotion) private var reduceMotion
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label

@@ -132,6 +132,11 @@ final class DayModel {
         return History(habits: all, entries: entries, starts: starts, today: today)
     }
 
+    /// `nil` if it can't be read.
+    func export() -> HabitExport? {
+        try? HabitExport(repository, today: today)
+    }
+
     /// Whether somebody who was here on `last` has been away since: at least two
     /// days went by on which something was planned and nothing was done. One day is
     /// just a day.

@@ -5,7 +5,7 @@ struct PipArea: View {
     let companion: PipCompanion
     let gapChanged: (CGRect) -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.reduceMotion) private var reduceMotion
 
     var body: some View {
         Button { companion.tickle() } label: {

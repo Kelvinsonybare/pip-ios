@@ -151,6 +151,10 @@ final class LocalHabitRepository: HabitRepository {
 
     // MARK: Check-ins
 
+    func checkIns() throws -> [CheckIn] {
+        try context.fetch(FetchDescriptor<CheckInRecord>(sortBy: [SortDescriptor(\.day)])).map { try $0.read() }
+    }
+
     func checkIn(on day: LocalDay) throws -> CheckIn? { try checkInRecord(day)?.read() }
 
     func save(_ checkIn: CheckIn) throws {

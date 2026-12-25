@@ -27,16 +27,18 @@ final class Reminders {
 
     @ObservationIgnored private let habits: any HabitRepository
     @ObservationIgnored private let center: any ReminderCenter
+    @ObservationIgnored private let preferences: Preferences
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private var updating: Task<Void, Never>?
     @ObservationIgnored private var isStale = false
 
     init(
-        habits: any HabitRepository, events: AppEventBus, center: any ReminderCenter,
+        habits: any HabitRepository, events: AppEventBus, center: any ReminderCenter, preferences: Preferences,
         now: @escaping () -> Date = { .now }
     ) {
         self.habits = habits
         self.center = center
+        self.preferences = preferences
         self.now = now
         center.opened = { [weak self] in self?.opened = $0 }
         let stream = events.events()
@@ -71,6 +73,7 @@ final class Reminders {
     func settle() async { await updating?.value }
 
     private func update() async {
+        guard preferences.isReminding else { return await center.replaceAll(with: []) }
         // If the habits can't be read, the reminders already set are the best there are.
         guard let plans = try? upcoming() else { return }
         var permission = await center.permission()

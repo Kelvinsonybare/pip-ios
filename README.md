@@ -3,7 +3,8 @@
 A companion-led habit app for iOS that makes it easier to start, continue and start again.
 
 **Status:** the main screens (welcome, choosing habits, today, filling one up), starting small, checking in,
-coming back after a while, progress, making and changing habits, reminders, accounts and syncing.
+coming back after a while, progress, making and changing habits, reminders, settings, accounts and syncing.
+Next: [getting it to testers](docs/testflight.md).
 
 ## Run it
 
@@ -30,6 +31,16 @@ code is 123456.
 
 Before the App Store: Apple also wants its sign-in tokens revoked when an account is deleted. That needs a
 private key on a server, and is not built yet.
+
+## Tests
+
+CI runs all of them on every push, and builds the release that would go to TestFlight:
+
+- `PipTests`: rules, storage, Pip's reactions, reminders, and syncing. One test lets two phones do random things with a
+  connection that comes and goes, and checks that they end up the same.
+- `PipUITests`: walks through the app, waits for a reminder from iOS and taps it, runs Apple's accessibility audit on
+  each screen, and checks that nothing moves with animations off.
+- `supabase/tests`: the schema, and that nobody can read or change what belongs to somebody else.
 
 ## Database
 
@@ -90,6 +101,8 @@ View → HabitRepository → SwiftData: the change + a queued operation, in one 
 - **A lighter day** keeps the habits that go best in view, and puts the rest one tap away. It never changes a goal.
 - **Coming back** means that two or more planned days went by without a visit or anything done. Pip then suggests one
   small thing. Nowhere does the app count what was missed; `History` only knows what was done.
+- **Keeping still.** Views read `\.reduceMotion`, which is on with either Reduce Motion or Pip's own setting. Don't read
+  the phone's setting directly.
 - **Days are `LocalDay`, not `Date`**, so a completion stays on its day when the user changes time zone.
 
 | Folder | Contents |
@@ -100,6 +113,7 @@ View → HabitRepository → SwiftData: the change + a queued operation, in one 
 | `Pip/Core` | Design tokens, Supabase, local storage, reminders, event bus |
 | `Pip/Data` | Models, repositories and syncing |
 | `PipTests`, `PipUITests` | App tests. The UI tests also take the screenshots CI attaches to each run |
+| `docs` | Getting a version to testers |
 | `supabase` | Migrations, email template, and database and API tests |
 
 New files under `Pip/` and `PipTests/` join the project automatically.

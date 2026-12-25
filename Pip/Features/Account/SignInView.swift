@@ -15,7 +15,7 @@ struct SignInView: View {
     let done: () -> Void
 
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.reduceMotion) private var reduceMotion
     @State private var step = Step.method
     @State private var email = ""
     @State private var code = ""

@@ -41,6 +41,39 @@ private struct Phone {
     }
 }
 
+/// What one phone knows.
+private struct Everything: Equatable {
+    let habits: [Habit]
+    let entries: Set<String>
+    let starts: Set<UUID>
+    let steps: Set<String>
+    let checkIns: [CheckIn]
+
+    @MainActor
+    init(_ phone: Phone) throws {
+        let all = try phone.habits.habits()
+        habits = all.sorted { $0.id.uuidString < $1.id.uuidString }
+        entries = Set(try phone.habits.entries(from: .distantPast, through: LocalDay("2100-01-01")!)
+            .map { "\($0.habitID) \($0.day) \($0.value)" })
+        starts = Set(try all.flatMap { try phone.habits.starts(habitID: $0.id) }.map(\.id))
+        steps = Set(try phone.habits.firstSteps().map { "\($0.habitID) \($0.title)" })
+        checkIns = try phone.habits.checkIns()
+    }
+}
+
+/// Throws the same every time (SplitMix64).
+private struct Dice: RandomNumberGenerator {
+    var state: UInt64
+
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
+    }
+}
+
 @MainActor
 struct SyncTests {
     private let backend = DemoBackend()
@@ -110,6 +143,59 @@ struct SyncTests {
 
         try await first.accounts.signOut()
         #expect(try first.habits.checkIn(on: monday) == nil)
+    }
+
+    /// Two phones doing all sorts of things, with a connection that comes and goes.
+    @Test(arguments: UInt64(1)...12)
+    func whateverHappensBothPhonesEndUpTheSame(seed: UInt64) async throws {
+        var dice = Dice(state: seed)
+        let phones = [try Phone(backend), try Phone(backend)]
+        try phones[0].habits.create(makeHabit("First"))
+        for phone in phones { try await phone.signIn() }
+        for step in 1...60 {
+            let phone = phones.randomElement(using: &dice)!
+            let day = monday.adding(days: Int.random(in: 0...2, using: &dice))
+            let habit = try phone.habits.habits().randomElement(using: &dice)
+            switch Int.random(in: 0...11, using: &dice) {
+            case 0:
+                try phone.habits.create(Habit(
+                    name: "Habit \(step)", category: "Learning", icon: "📖", startDate: monday,
+                    createdAt: Date(timeIntervalSince1970: 1_767_600_100 + Double(step))))
+            case 1:
+                guard var habit else { continue }
+                habit.name = "Changed \(step)"
+                try phone.habits.update(habit)
+            case 2:
+                if let habit, step % 2 == 0 { try phone.habits.delete(habitID: habit.id) }
+            case 3...5:
+                if let habit { try phone.habits.log(habitID: habit.id, on: day, value: Int.random(in: 0...5, using: &dice)) }
+            case 6:
+                guard let habit else { continue }
+                let start = try phone.habits.start(habitID: habit.id, kind: .twoMinute)
+                try phone.habits.finishStart(id: start.id, durationSeconds: step, completedStartAction: true)
+            case 7:
+                if let habit { try phone.habits.setFirstStep(step % 3 == 0 ? nil : "Step \(step)", habitID: habit.id) }
+            case 8:
+                try phone.habits.save(CheckIn(day: day, energy: Energy.allCases.randomElement(using: &dice)!))
+            case 9:
+                backend.isOnline.toggle()
+            default:
+                try? await phone.sync()
+            }
+        }
+        backend.isOnline = true
+        for phone in phones + phones { try await phone.sync() }
+
+        let (first, second) = (try Everything(phones[0]), try Everything(phones[1]))
+        #expect(first == second)
+        let stored = try backend.stored()
+        #expect(first.entries.count == stored.completions.count, "and the server has the same")
+        #expect(first.starts.count == stored.starts.count)
+        #expect(Set(first.habits.map(\.name)) == Set(stored.habits.map(\.habit.name)))
+        for phone in phones {
+            #expect(try phone.store.pendingCount() == 0)
+            #expect(phone.accounts.syncer.status == .saved)
+        }
     }
 
     @Test func changesMadeOfflineArriveLater() async throws {

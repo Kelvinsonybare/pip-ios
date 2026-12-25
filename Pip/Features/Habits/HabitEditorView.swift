@@ -12,9 +12,8 @@ struct HabitEditorView: View {
     let save: (Habit, String?) -> Void
     let delete: (Habit) -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.reduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.openURL) private var openURL
     @State private var draft: HabitDraft
     @State private var isDeleting = false
     @FocusState private var isTyping: Bool
@@ -228,19 +227,7 @@ struct HabitEditorView: View {
             }
             .frame(minHeight: 46)
             if draft.isReminding && typeSize.isAccessibilitySize { timePicker }
-            if draft.isReminding && remindersAreOff {
-                Button {
-                    if let settings = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(settings) }
-                } label: {
-                    Text("Notifications are off for Pip. \(Text("Turn on").underline())")
-                        .font(PipTypography.caption)
-                        .foregroundStyle(PipColor.inkSoft)
-                        .multilineTextAlignment(.leading)
-                        .frame(minHeight: 44)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.pressable)
-            }
+            if draft.isReminding && remindersAreOff { NotificationsOffHint() }
         }
     }
 

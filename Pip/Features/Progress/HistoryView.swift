@@ -8,7 +8,7 @@ struct HistoryView: View {
     let gapChanged: (CGRect) -> Void
     let close: () -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.reduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var habitID: UUID?
     @State private var month: Month

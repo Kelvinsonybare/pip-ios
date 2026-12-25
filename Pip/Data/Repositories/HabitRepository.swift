@@ -33,6 +33,8 @@ protocol HabitRepository {
     /// Records how a start went.
     func finishStart(id: UUID, durationSeconds: Int?, completedStartAction: Bool) throws
 
+    /// Oldest first.
+    func checkIns() throws -> [CheckIn]
     func checkIn(on day: LocalDay) throws -> CheckIn?
     /// Replaces an earlier one of the same day.
     func save(_ checkIn: CheckIn) throws

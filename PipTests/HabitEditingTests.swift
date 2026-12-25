@@ -171,6 +171,7 @@ struct ReminderPlanTests {
 struct RemindersTests {
     private let habits: LocalHabitRepository
     private let center = DemoReminderCenter()
+    private let preferences = Preferences(defaults: nil)
     private let reminders: Reminders
     private let today = LocalDay("2026-01-05")!
 
@@ -179,7 +180,7 @@ struct RemindersTests {
         habits = LocalHabitRepository(context: ModelContext(try PipModelContainer.make(.memory)), events: events)
         // Noon, wherever the test runs.
         let noon = Calendar.current.date(from: DateComponents(year: 2026, month: 1, day: 5, hour: 12))!
-        reminders = Reminders(habits: habits, events: events, center: center, now: { noon })
+        reminders = Reminders(habits: habits, events: events, center: center, preferences: preferences, now: { noon })
     }
 
     private func settle() async throws {
@@ -211,6 +212,24 @@ struct RemindersTests {
         try await settle()
         #expect(center.plans.isEmpty)
         #expect(center.timesAsked == 1)
+    }
+
+    @Test func canBeTurnedOffWithoutLosingTheirTimes() async throws {
+        try habits.create(Habit(name: "Read", category: "Learning", icon: "📖", reminderTime: "20:30", startDate: today))
+        try await settle()
+        let plans = center.plans
+        #expect(!plans.isEmpty)
+
+        preferences.isReminding = false
+        reminders.refresh()
+        await reminders.settle()
+        #expect(center.plans.isEmpty)
+        #expect(try habits.habits().first?.reminderTime == "20:30")
+
+        preferences.isReminding = true
+        reminders.refresh()
+        await reminders.settle()
+        #expect(center.plans == plans)
     }
 
     @Test func staySilentWhenNotAllowed() async throws {
