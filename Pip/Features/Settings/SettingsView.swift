@@ -57,17 +57,10 @@ struct SettingsView: View {
     }
 
     private func toggle(_ title: LocalizedStringKey, _ detail: LocalizedStringKey, isOn: Binding<Bool>) -> some View {
-        // A toggle with this for its label doesn't grow with it.
-        HStack(spacing: PipSpacing.small) {
-            words(title, detail)
-                .accessibilityHidden(true)
-            Toggle(title, isOn: isOn)
-                .labelsHidden()
-                .tint(HabitTheme.water.strong)
-                .accessibilityHint(detail)
-        }
-        .padding(.vertical, PipSpacing.small)
-        .frame(minHeight: 60)
+        Toggle(isOn: isOn) { words(title, detail) }
+            .tint(HabitTheme.water.strong)
+            .padding(.vertical, PipSpacing.small)
+            .frame(minHeight: 60)
     }
 
     @ViewBuilder private func accountRow(_ phase: AccountModel.Phase) -> some View {

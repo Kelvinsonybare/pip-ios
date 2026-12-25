@@ -427,6 +427,11 @@ final class PipUITests: XCTestCase {
         app.buttons["Settings"].tap()
         XCTAssert(app.buttons["account"].waitForExistence(timeout: patience))
         picture("51-larger-settings")
+        // The description takes two lines here, for which the row has to grow.
+        let switches = ["Animations", "Reminders"].map { name in
+            app.switches.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch.frame.midY
+        }
+        XCTAssertGreaterThan(switches[1] - switches[0], 66, "the rows run into each other")
         app.buttons["account"].tap()
         XCTAssert(app.buttons["Not now"].waitForExistence(timeout: patience))
         picture("52-larger-sign-in")

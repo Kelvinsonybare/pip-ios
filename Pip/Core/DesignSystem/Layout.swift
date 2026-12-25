@@ -19,6 +19,9 @@ struct PageLayout<Header: View, Gap: View, Panel: View>: View {
                     gap
                         .frame(minHeight: minGap, maxHeight: .infinity)
                     VStack(spacing: 0) { panel }
+                        // Only Pip gives way. Rows with a least height would
+                        // otherwise shrink to it, and run into each other.
+                        .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, PipSpacing.page)
                         .padding(.top, PipSpacing.medium)
                         .padding(.bottom, PipSpacing.small)
