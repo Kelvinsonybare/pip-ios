@@ -117,6 +117,7 @@ private struct SyncStatusRow: View {
                     .font(PipTypography.caption)
                     .foregroundStyle(PipColor.inkSoft)
             }
+            .wholeText()
             .frame(maxWidth: .infinity, alignment: .leading)
             if case .waiting = status {
                 RoundButton(symbol: "arrow.clockwise", label: "Try now", action: retry)

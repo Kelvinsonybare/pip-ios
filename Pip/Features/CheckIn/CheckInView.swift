@@ -39,6 +39,7 @@ struct CheckInView: View {
                 Text(energy.plan)
                     .font(PipTypography.caption)
                     .foregroundStyle(PipColor.inkSoft)
+                    .wholeText()
                 Spacer(minLength: 14)
                 Squiggle(theme: energy.theme, progress: 1)
                     .frame(height: 24)

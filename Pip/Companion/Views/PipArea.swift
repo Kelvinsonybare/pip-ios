@@ -6,7 +6,6 @@ struct PipArea: View {
     let gapChanged: (CGRect) -> Void
 
     @Environment(\.reduceMotion) private var reduceMotion
-
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -16,7 +15,7 @@ struct PipArea: View {
         .buttonStyle(.plain)
         .overlay(alignment: .topTrailing) {
             PipBubble(text: companion.line)
-                .frame(maxWidth: typeSize.isAccessibilitySize ? 190 : 150, alignment: .trailing)
+                .frame(maxWidth: typeSize.isAccessibilitySize ? 170 : 150, alignment: .trailing)
                 .padding(.trailing, PipSpacing.page)
                 .padding(.top, 14)
                 .animation(PipMotion.reaction(reduceMotion: reduceMotion), value: companion.line)

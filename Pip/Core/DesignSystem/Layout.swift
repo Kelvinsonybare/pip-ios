@@ -82,6 +82,7 @@ struct CapsuleButton: View {
             Text(title)
                 .font(PipTypography.button)
                 .multilineTextAlignment(.center)
+                .wholeText()
                 .opacity(isWorking ? 0 : 1)
                 .overlay { if isWorking { ProgressView().tint(foreground) } }
                 .foregroundStyle(foreground)
@@ -130,7 +131,16 @@ struct PageHeading: View {
                 .font(PipTypography.body)
                 .foregroundStyle(PipColor.inkSoft)
         }
+        .wholeText()
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+extension View {
+    /// Text takes the lines it needs, rather than ending in "…" where the page
+    /// is short of room. Pip makes room, or the page scrolls.
+    func wholeText() -> some View {
+        fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -144,6 +154,8 @@ struct QuietButton: View {
             Text(title)
                 .font(PipTypography.button)
                 .foregroundStyle(PipColor.inkSoft)
+                .multilineTextAlignment(.center)
+                .wholeText()
                 .frame(maxWidth: .infinity, minHeight: 46)
                 .contentShape(.rect)
         }

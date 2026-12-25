@@ -95,6 +95,7 @@ struct SettingsView: View {
                 .foregroundStyle(PipColor.inkSoft)
         }
         .multilineTextAlignment(.leading)
+        .wholeText()
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -117,6 +118,7 @@ struct NotificationsOffHint: View {
                 .font(PipTypography.caption)
                 .foregroundStyle(PipColor.inkSoft)
                 .multilineTextAlignment(.leading)
+                .wholeText()
                 .frame(minHeight: 44)
                 .contentShape(.rect)
         }

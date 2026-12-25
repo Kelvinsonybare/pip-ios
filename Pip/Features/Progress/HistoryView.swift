@@ -84,6 +84,7 @@ struct HistoryView: View {
                 .font(PipTypography.caption)
                 .foregroundStyle(PipColor.inkSoft)
         }
+        .wholeText()
         .accessibilityElement(children: .combine)
     }
 
@@ -197,7 +198,7 @@ struct HistoryView: View {
             Text(detail)
                 .font(PipTypography.caption)
                 .foregroundStyle(PipColor.inkSoft)
-                .fixedSize(horizontal: false, vertical: true)
+                .wholeText()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)

@@ -200,15 +200,13 @@ final class PipUITests: XCTestCase {
         XCTAssert(app.buttons["start"].wait(for: \.label, toEqual: "Start small: Read one page", timeout: patience))
     }
 
-    /// Apple's own checks: contrast, labels, tap areas, and text that doesn't grow.
+    /// Apple's own checks: contrast, labels, tap areas, and text that is cut off or
+    /// doesn't grow.
     /// What `reason` accepts is attached to the results instead.
     func testAccessibility() throws {
         var problems: [String] = []
         var accepted: [String] = []
         func reason(_ issue: XCUIAccessibilityAuditIssue) -> String? {
-            // Also said of text that is there in full. `testLargerText` and
-            // `testLargestText` take pictures of these screens instead.
-            if issue.auditType == .textClipped { return "seen in pictures" }
             // Titles such as "Remind me" are hidden, as the control itself has that name.
             guard let element = issue.element else { return "no place given" }
             switch issue.auditType {
@@ -235,30 +233,40 @@ final class PipUITests: XCTestCase {
                 return true
             }
         }
-        func open(_ button: XCUIElement, _ screen: String) throws {
-            XCTAssert(button.waitForExistence(timeout: patience), screen)
+        func tap(_ button: XCUIElement, toSee next: XCUIElement) {
+            XCTAssert(button.waitForExistence(timeout: patience), "\(button)")
             button.tap()
-            try audit(screen)
+            // The audit tries other text sizes, and a tap can land while the
+            // screen is still changing back.
+            if !next.waitForExistence(timeout: 5), button.exists { button.tap() }
+            XCTAssert(next.waitForExistence(timeout: patience), "\(next)")
         }
 
         launch("-pip-history")
         XCTAssert(app.buttons["add"].waitForExistence(timeout: patience))
         try audit("home")
-        try open(app.buttons["today"], "check-in")
-        app.buttons["Skip"].tap()
-        try open(app.buttons["Progress"], "progress")
-        app.buttons["Close"].tap()
-        try open(app.buttons["start"], "start")
-        app.buttons["Close"].tap()
-        try open(app.buttons["week"], "pool")
-        app.buttons["Back"].tap()
-        try open(app.buttons["All habits"], "habits")
-        try open(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Read'")).firstMatch, "editor")
-        app.buttons["Close"].tap()
-        XCTAssert(app.buttons["New habit"].waitForExistence(timeout: patience))
-        app.buttons["Close"].tap()
-        try open(app.buttons["Settings"], "settings")
-        try open(app.buttons["account"], "sign in")
+        let (home, close) = (app.buttons["add"], app.buttons["Close"])
+        for (button, landmark, back, screen) in [
+            (app.buttons["today"], app.buttons["Skip"], app.buttons["Skip"], "check-in"),
+            (app.buttons["Progress"], app.buttons["Previous month"], close, "progress"),
+            (app.buttons["start"], app.buttons["Start small"], close, "start"),
+            (app.buttons["week"], app.buttons["Change habit"], app.buttons["Back"], "pool"),
+        ] {
+            tap(button, toSee: landmark)
+            try audit(screen)
+            tap(back, toSee: home)
+        }
+        tap(app.buttons["All habits"], toSee: close)
+        try audit("habits")
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Read'")).firstMatch, toSee: app.textFields["Name"])
+        try audit("editor")
+        tap(close, toSee: app.buttons["New habit"])
+        tap(close, toSee: home)
+        tap(app.buttons["Settings"], toSee: app.buttons["account"])
+        try audit("settings")
+        tap(app.buttons["account"], toSee: app.buttons["Not now"])
+        try audit("sign in")
+
         let notes = XCTAttachment(string: accepted.joined(separator: "\n"))
         notes.name = "Accepted"
         notes.lifetime = .keepAlways

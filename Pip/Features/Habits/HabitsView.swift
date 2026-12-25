@@ -50,6 +50,7 @@ private struct HabitRowLabel: View {
                     .foregroundStyle(PipColor.inkSoft)
             }
             .multilineTextAlignment(.leading)
+            .wholeText()
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.vertical, 6)
