@@ -146,6 +146,8 @@ final class SyncStore {
             for start in try context.fetch(FetchDescriptor<StartRecord>()) { context.delete(start) }
             for step in try context.fetch(FetchDescriptor<FirstStepRecord>()) { context.delete(step) }
             for checkIn in try context.fetch(FetchDescriptor<CheckInRecord>()) { context.delete(checkIn) }
+            for profile in try context.fetch(FetchDescriptor<ProfileRecord>()) { context.delete(profile) }
+            for reward in try context.fetch(FetchDescriptor<RewardRecord>()) { context.delete(reward) }
             for operation in try context.fetch(FetchDescriptor<PendingOperation>()) { context.delete(operation) }
             for account in try context.fetch(FetchDescriptor<AccountRecord>()) { context.delete(account) }
         }
@@ -178,7 +180,13 @@ final class SyncStore {
             keeping: unsent, where: { habits.contains($0.habitID) })
         let checkInsChanged = try reconcile(
             CheckInRecord.self, with: data.checkIns.map(\.checkIn), keeping: unsent)
-        return habitsChanged || entriesChanged || startsChanged || stepsChanged || checkInsChanged
+        let profileChanged = try reconcile(ProfileRecord.self, with: data.profiles.map(\.profile), keeping: unsent)
+        // Until the server knows everything, what was earned here since is not there yet.
+        let rewards = data.rewards.compactMap(\.reward).filter { !unsent.contains($0.id) }
+        let earnedHere: Set<UUID> = pending.isEmpty ? [] : Set(try context.fetch(FetchDescriptor<RewardRecord>()).map(\.id))
+        let rewardsChanged = try reconcile(RewardRecord.self, with: rewards, keeping: earnedHere)
+        return habitsChanged || entriesChanged || startsChanged || stepsChanged || checkInsChanged || profileChanged
+            || rewardsChanged
     }
 
     private func reconcile<Record: MappedRecord>(

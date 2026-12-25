@@ -6,6 +6,12 @@ enum HabitCategory {
         "Personal Growth", "Finance",
     ]
 
+    /// A few for every kind of habit.
+    static let icons = [
+        "💧", "👟", "🏃", "🧘", "🤸", "🚴", "🏊", "🥦", "🍎", "🌙", "💊", "📖", "📚", "✏️", "🎧", "🎨", "🎹", "🧠", "✅", "🗒️",
+        "🧺", "💰", "📞", "👋", "❤️", "🐶", "🪴", "🌱", "☀️", "🙏",
+    ]
+
     static func icon(_ category: String) -> String {
         switch category {
         case "Health & Wellness": "💧"
@@ -32,7 +38,14 @@ struct HabitDraft: Equatable {
     static let units = ["Minutes", "Times", "Pages", "Glasses", "Steps"]
 
     var name = "" { didSet { name = Self.limited(name, to: 80) } }
-    var category = HabitCategory.all[0]
+    var category = HabitCategory.all[0] { didSet { category = Self.limited(category, to: 40) } }
+    /// `nil` for the one that goes with the category.
+    var color: HabitTheme?
+    /// `nil` for the one that goes with the category.
+    var icon: String?
+    var note = "" { didSet { note = Self.limited(note, to: 500) } }
+    /// `nil` for today.
+    var startDate: LocalDay?
     var customUnit = "" { didSet { customUnit = Self.limited(customUnit, to: 24) } }
     /// Empty leaves it to Pip.
     var firstStep = "" { didSet { firstStep = Self.limited(firstStep, to: 60) } }
@@ -51,6 +64,10 @@ struct HabitDraft: Equatable {
         guard let habit else { return }
         name = habit.name
         category = habit.category
+        color = habit.color
+        icon = habit.icon == HabitCategory.icon(habit.category) ? nil : habit.icon
+        note = habit.details ?? ""
+        startDate = habit.startDate
         frequency = habit.frequency
         if let time = habit.reminderTime.flatMap(TimeOfDay.init) {
             reminderTime = time
@@ -116,15 +133,10 @@ struct HabitDraft: Equatable {
 
     // MARK: Days
 
-    var days: Set<Weekday> {
-        if case .weekdays(let days) = frequency { days } else { Set(Weekday.allCases) }
-    }
-
-    /// The last day stays: to have none, pause the habit.
-    mutating func toggle(_ day: Weekday) {
-        let new = days.symmetricDifference([day])
-        guard !new.isEmpty else { return }
-        frequency = new.count == Weekday.allCases.count ? .daily : .weekdays(new)
+    /// How often a week, on whichever days. `nil` when it is about the days.
+    var timesAWeek: Int? {
+        get { if case .weeklyTarget(let times) = frequency { times } else { nil } }
+        set { frequency = newValue.map { .weeklyTarget(min(max($0, 1), 7)) } ?? .daily }
     }
 
     // MARK: Result
@@ -133,8 +145,13 @@ struct HabitDraft: Equatable {
     func habit(today: LocalDay) -> Habit? {
         var habit = original ?? Habit(name: "", category: category, icon: "", startDate: today)
         habit.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        if habit.icon.isEmpty || category != habit.category { habit.icon = HabitCategory.icon(category) }
-        habit.category = category
+        habit.category = category.trimmingCharacters(in: .whitespacesAndNewlines)
+        habit.icon = icon ?? HabitCategory.icon(habit.category)
+        // Its own colour, so there is nothing to remember.
+        habit.color = color == HabitTheme(category: habit.category) ? nil : color
+        let note = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        habit.details = note.isEmpty ? nil : note
+        habit.startDate = startDate ?? today
         habit.goal = goal
         habit.frequency = frequency
         habit.reminderTime = isReminding ? reminderTime.description : nil
@@ -146,5 +163,18 @@ struct HabitDraft: Equatable {
         var text = text
         while text.unicodeScalars.count > length { text.removeLast() }
         return text
+    }
+}
+
+extension HabitTheme {
+    /// For somebody who can't see the colour.
+    var title: String {
+        switch self {
+        case .water: "Blue"
+        case .slate: "Grey"
+        case .violet: "Violet"
+        case .green: "Green"
+        case .peach: "Orange"
+        }
     }
 }

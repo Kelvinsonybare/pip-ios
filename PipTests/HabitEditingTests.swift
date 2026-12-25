@@ -57,9 +57,53 @@ struct HabitDraftTests {
 
     @Test func atLeastOneDayStays() {
         var draft = HabitDraft()
-        for day in Weekday.allCases { draft.toggle(day) }
+        for day in Weekday.allCases { draft.frequency.toggle(day) }
         #expect(draft.frequency == .weekdays([.sunday]))
-        for day in Weekday.allCases.dropLast() { draft.toggle(day) }
+        for day in Weekday.allCases.dropLast() { draft.frequency.toggle(day) }
+        #expect(draft.frequency == .daily)
+    }
+}
+
+struct HabitExtrasDraftTests {
+    private let monday = LocalDay("2026-01-05")!
+
+    @Test func colourAndIconGoWithTheCategoryUntilTheyAreChosen() throws {
+        var draft = HabitDraft()
+        draft.name = "Swim"
+        draft.category = "Fitness"
+        var habit = try #require(draft.habit(today: monday))
+        #expect(habit.color == nil && habit.theme == .slate && habit.icon == "🏃")
+        draft.color = .green
+        draft.icon = "🏊"
+        habit = try #require(draft.habit(today: monday))
+        #expect(habit.theme == .green && habit.icon == "🏊")
+        // A category of their own.
+        draft.category = "  Water sports "
+        #expect(draft.habit(today: monday)?.category == "Water sports")
+        draft.category = " "
+        #expect(draft.habit(today: monday) == nil)
+    }
+
+    @Test func aNoteAndALaterStart() throws {
+        var draft = HabitDraft()
+        draft.name = "Swim"
+        draft.note = "  "
+        draft.startDate = monday.adding(days: 7)
+        #expect(draft.habit(today: monday)?.details == nil)
+        draft.note = " Goggles! "
+        let habit = try #require(draft.habit(today: monday))
+        #expect(habit.details == "Goggles!")
+        #expect(!habit.isScheduled(on: monday) && habit.isScheduled(on: monday.adding(days: 7)))
+    }
+
+    @Test func timesAWeekStayPossible() {
+        var draft = HabitDraft()
+        #expect(draft.timesAWeek == nil)
+        draft.timesAWeek = 9
+        #expect(draft.frequency == .weeklyTarget(7))
+        draft.timesAWeek = 0
+        #expect(draft.frequency == .weeklyTarget(1))
+        draft.timesAWeek = nil
         #expect(draft.frequency == .daily)
     }
 }
@@ -117,6 +161,46 @@ struct DayModelTests {
         #expect(model.all == [habit])
     }
 
+    @Test func enoughForThisWeekLeavesTheDayFree() {
+        let swim = Habit(
+            name: "Swim", category: "Fitness", icon: "🏊", frequency: .weeklyTarget(2), startDate: monday)
+        #expect(model.save(swim))
+        model.addStep(to: swim)
+        model.refresh(today: monday.adding(days: 1))
+        #expect(model.habits == [swim], "one more this week")
+        model.addStep(to: swim)
+        #expect(model.isDayDone, "stays in view while it is ticked off")
+        model.refresh(today: monday.adding(days: 2))
+        #expect(model.habits.isEmpty)
+        model.refresh(today: monday.adding(days: 7))
+        #expect(model.habits == [swim], "a new week")
+    }
+
+    @Test func aClockAddsTheMinutesThatPassed() {
+        let sit = Habit(name: "Sit", category: "Mindfulness", icon: "🧘", goal: .amount(5, unit: "Minutes"), startDate: monday)
+        #expect(model.save(sit))
+        let now = Date.now
+        model.startClock(for: sit, at: now)
+        model.tick(at: now.addingTimeInterval(59))
+        #expect(model.value(sit) == 0)
+        model.tick(at: now.addingTimeInterval(130))
+        #expect(model.value(sit) == 2)
+        #expect(model.clock?.seconds(at: now.addingTimeInterval(130)) == 10)
+        // The app was away for long: it stops at the goal.
+        model.tick(at: now.addingTimeInterval(4_000))
+        #expect(model.value(sit) == 5)
+        #expect(model.clock == nil)
+    }
+
+    @Test func pointsShowUpAtOnce() {
+        let read = Habit(name: "Read", category: "Learning", icon: "📖", startDate: monday)
+        #expect(model.save(read))
+        model.addStep(to: read)
+        #expect(model.points == 30 && model.badges == [.firstStep])
+        model.removeStep(from: read)
+        #expect(model.points == 20 && model.badges == [.firstStep], "a badge stays")
+    }
+
     @Test func aFailedSaveSaysSo() {
         #expect(!model.save(Habit(name: "", category: "Learning", icon: "📖", startDate: monday)))
         #expect(model.saveFailed)
@@ -141,7 +225,7 @@ struct ReminderPlanTests {
             habit("Silent", at: nil),
         ])
         #expect(plans.prefix(3).map(\.day) == [monday, monday.adding(days: 2), monday.adding(days: 7)])
-        #expect(plans.prefix(3).map(\.title) == ["Late", "Late", "Early"])
+        #expect(plans.prefix(3).map(\.title) == ["📖 Late", "📖 Late", "📖 Early"])
     }
 
     @Test func leavesFinishedAndPausedHabitsAlone() {
@@ -157,6 +241,23 @@ struct ReminderPlanTests {
         let first = plans(habits)[0]
         #expect(first.habitIDs == habits.map(\.id))
         #expect(first.title.contains("Read") && first.title.contains("Walk"))
+    }
+
+    @Test func waitsForTheNextWeekOnceThisOneIsDone() {
+        let swim = habit("Swim", at: "20:30", .weeklyTarget(2))
+        let plans = ReminderPlan.upcoming(for: [swim], done: [], doneForWeek: [swim.id], today: monday, now: morning)
+        #expect(plans.first?.day == monday.adding(days: 7))
+    }
+
+    @Test func onlyMentionsWhatWasDone() {
+        #expect(ReminderPlan.summary(doneToday: 0, today: monday, now: morning) == nil)
+        #expect(ReminderPlan.summary(doneToday: 2, today: monday, now: morning)?.day == monday)
+        #expect(ReminderPlan.summary(doneToday: 2, today: monday, now: TimeOfDay(hour: 22, minute: 0)) == nil)
+        #expect(ReminderPlan.week(doneThisWeek: 2, today: monday, now: morning) == nil)
+        let sunday = monday.adding(days: 6)
+        #expect(ReminderPlan.week(doneThisWeek: 5, today: monday, now: morning)?.day == sunday)
+        #expect(ReminderPlan.week(doneThisWeek: 5, today: sunday, now: TimeOfDay(hour: 19, minute: 0)) == nil)
+        #expect(ReminderPlan.invitation(today: monday).day == monday.adding(days: 4))
     }
 
     @Test func fitsInWhatIOSKeeps() {
@@ -223,13 +324,31 @@ struct RemindersTests {
         preferences.isReminding = false
         reminders.refresh()
         await reminders.settle()
-        #expect(center.plans.isEmpty)
+        #expect(center.plans.map(\.kind) == [.invitation])
         #expect(try habits.habits().first?.reminderTime == "20:30")
 
         preferences.isReminding = true
         reminders.refresh()
         await reminders.settle()
         #expect(center.plans == plans)
+    }
+
+    @Test func theRestNeedsNoQuestionButTheSummaryDoes() async throws {
+        let habit = Habit(name: "Read", category: "Learning", icon: "📖", startDate: today)
+        try habits.create(habit)
+        for offset in 0..<3 { try habits.log(habitID: habit.id, on: today.adding(days: -offset), value: 1) }
+        try await settle()
+        #expect(center.timesAsked == 0 && center.plans.isEmpty)
+
+        preferences.isSummingUp = true
+        reminders.refresh()
+        await reminders.settle()
+        #expect(center.timesAsked == 1)
+        #expect(center.plans.map(\.kind) == [.summary, .invitation], "too little this week to celebrate")
+        preferences.isInviting = false
+        reminders.refresh()
+        await reminders.settle()
+        #expect(center.plans.map(\.kind) == [.summary])
     }
 
     @Test func staySilentWhenNotAllowed() async throws {

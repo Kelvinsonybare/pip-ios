@@ -49,7 +49,7 @@ final class Reminders {
                 switch event {
                 case .habitCreated, .habitUpdated, .habitDeleted, .habitCompleted, .habitCompletionUndone, .habitsSynced:
                     self.refresh()
-                case .habitStarted, .habitStartFinished, .habitProgressed, .checkedIn:
+                case .habitStarted, .habitStartFinished, .habitProgressed, .checkedIn, .badgeEarned, .profileChanged:
                     break
                 }
             }
@@ -73,12 +73,13 @@ final class Reminders {
     func settle() async { await updating?.value }
 
     private func update() async {
-        guard preferences.isReminding else { return await center.replaceAll(with: []) }
         // If the habits can't be read, the reminders already set are the best there are.
         guard let plans = try? upcoming() else { return }
         var permission = await center.permission()
-        // Only once there is something to be reminded of.
-        if permission == .notAsked && !plans.isEmpty { permission = await center.askPermission() }
+        // Only once they want to hear from Pip: a habit with a time, or the summary,
+        // which is off to begin with. The rest comes along without asking.
+        let isWanted = plans.contains { $0.kind == .habits } || preferences.isSummingUp
+        if permission == .notAsked && isWanted { permission = await center.askPermission() }
         isDenied = permission == .denied
         // Something changed while waiting for an answer; the next round has the news.
         guard !isStale else { return }
@@ -89,10 +90,21 @@ final class Reminders {
         let now = now()
         let today = LocalDay(now)
         let all = try habits.habits()
+        guard !all.isEmpty else { return [] }
+        let time = TimeOfDay(now)
         let targets = Dictionary(all.map { ($0.id, $0.goal.target) }, uniquingKeysWith: { first, _ in first })
-        let done = try habits.entries(from: today, through: today)
+        let week = try habits.entries(from: today.startOfWeek, through: today)
             .filter { entry in targets[entry.habitID].map { entry.value >= $0 } ?? false }
-        return ReminderPlan.upcoming(
-            for: all, done: Set(done.map(\.habitID)), today: today, now: TimeOfDay(now))
+        let done = week.filter { $0.day == today }
+        let reminders = !preferences.isReminding ? [] : ReminderPlan.upcoming(
+            for: all, done: Set(done.map(\.habitID)),
+            doneForWeek: Set(all.filter { habit in habit.isDoneForWeek(week.count { $0.habitID == habit.id }) }.map(\.id)),
+            today: today, now: time)
+        let others = [
+            preferences.isSummingUp ? ReminderPlan.summary(doneToday: done.count, today: today, now: time) : nil,
+            preferences.isCelebrating ? ReminderPlan.week(doneThisWeek: week.count, today: today, now: time) : nil,
+            preferences.isInviting ? ReminderPlan.invitation(today: today) : nil,
+        ]
+        return reminders + others.compactMap { $0 }
     }
 }

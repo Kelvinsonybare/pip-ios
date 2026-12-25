@@ -17,6 +17,7 @@ struct HabitExport: Codable, Equatable, Sendable {
         let name: String
         let notes: String?
         let category: String
+        let icon: String
         let goal: Int
         let unit: String?
         let schedule: String
@@ -33,6 +34,9 @@ struct HabitExport: Codable, Equatable, Sendable {
     }
 
     let exported: LocalDay
+    let name: String?
+    let points: Int
+    let badges: [Badge]
     let habits: [Item]
     let checkIns: [Day]
 
@@ -41,11 +45,16 @@ struct HabitExport: Codable, Equatable, Sendable {
         let entries = Dictionary(grouping: try repository.entries(from: .distantPast, through: today), by: \.habitID)
         let steps = Dictionary(uniqueKeysWithValues: try repository.firstSteps().map { ($0.habitID, $0.title) })
         exported = today
+        let profile = try repository.profile()
+        name = profile.name.isEmpty ? nil : profile.name
+        let rewards = try repository.rewards()
+        points = rewards.reduce(0) { $0 + $1.points }
+        badges = Badge.allCases.filter { badge in rewards.contains { $0.kind == .badge(badge) } }
         habits = try repository.habits().map { habit in
             var unit: String?
             if case .amount(_, let name) = habit.goal { unit = name }
             return Item(
-                name: habit.name, notes: habit.details, category: habit.category, goal: habit.goal.target, unit: unit,
+                name: habit.name, notes: habit.details, category: habit.category, icon: habit.icon, goal: habit.goal.target, unit: unit,
                 schedule: habit.frequency.summary, reminder: habit.reminderTime, firstStep: steps[habit.id],
                 since: habit.startDate, isPaused: !habit.isActive,
                 done: (entries[habit.id] ?? []).sorted { $0.day < $1.day }.map { .init(day: $0.day, amount: $0.value) },

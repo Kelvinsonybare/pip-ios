@@ -3,7 +3,10 @@ import SwiftUI
 /// The whole app is one scene with Pip in it. Screens change around them; Pip
 /// is never replaced, only moved.
 struct RootView: View {
-    enum Stage { case welcome, choose, signIn, comeback, home, checkIn, progress, start, pool, settings, account, habits, edit }
+    enum Stage {
+        case welcome, goals, choose, schedule, signIn, comeback, home, checkIn, progress, start, pool, settings
+        case me, notifications, account, habits, edit
+    }
 
     @State private var model: DayModel
     @State private var companion: PipCompanion
@@ -11,6 +14,9 @@ struct RootView: View {
     @State private var gap = CGRect.zero
     /// The screen that `gap` was last measured on.
     @State private var gapStage: Stage?
+    /// From "Get started" to the first habit.
+    @State private var isOnboarding = false
+    @State private var aims: Set<Aim> = []
     @State private var chosen: [HabitSuggestion] = []
     /// The habit that is being started.
     @State private var starting: Habit?
@@ -18,17 +24,22 @@ struct RootView: View {
     @State private var editing: Habit?
     /// Where the editor was opened, and where it goes back to.
     @State private var editorOrigin = Stage.home
+    /// Where "You and Pip" was opened, and where it goes back to.
+    @State private var meOrigin = Stage.settings
     /// What the progress screen shows.
     @State private var history: History?
     /// The visit before this one.
     @State private var lastVisit: LocalDay?
     /// Made when the settings open.
     @State private var export: HabitExport?
+    /// When Pip last said hello.
+    @State private var greeted: Date?
     private let visits: Visits
     private let preferences: Preferences
     private let reminders: Reminders
     private let accounts: AccountModel?
     private let events: AppEventBus
+    private let usage: Usage
 
     @Environment(\.accessibilityReduceMotion) private var phoneReducesMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -38,12 +49,16 @@ struct RootView: View {
         accounts = dependencies.accounts
         reminders = dependencies.reminders
         events = dependencies.events
+        let usage = dependencies.usage
+        self.usage = usage
         visits = dependencies.visits
         preferences = dependencies.preferences
         _model = State(initialValue: model)
-        _companion = State(initialValue: PipCompanion(events: dependencies.events) { id in
-            model.habits.first { $0.id == id }
-        })
+        let companion = PipCompanion(events: dependencies.events, around: .init(
+            habit: { id in model.habits.first { $0.id == id } }, firstStep: { model.firstStep(of: $0) },
+            isDayDone: { model.isDayDone && model.kept.count > 1 }))
+        companion.tapped = { usage.note(.pipInteractionTriggered) }
+        _companion = State(initialValue: companion)
         _stage = State(initialValue: model.all.isEmpty ? .welcome : .home)
     }
 
@@ -58,6 +73,7 @@ struct RootView: View {
                 PipColor.background
                 pip(size)
                 screen(size, safe.safeAreaInsets)
+                Cheer(trigger: companion.cheers)
             }
             .frame(width: size.width, height: size.height)
             .coordinateSpace(.named("root"))
@@ -71,8 +87,12 @@ struct RootView: View {
             Text("Your earlier progress is safe. Please try again.")
         }
         .onChange(of: scenePhase, initial: true) {
-            guard scenePhase == .active else { return }
+            guard scenePhase == .active else {
+                if scenePhase == .background { Task { await usage.send() } }
+                return
+            }
             model.refresh()
+            settle()
             welcomeBack()
             reminders.refresh()
             accounts?.resume()
@@ -83,7 +103,14 @@ struct RootView: View {
         }
         // Another device added something, or midnight has passed.
         .onChange(of: model.changes) { if stage == .progress { history = model.history() } }
-        .onChange(of: preferences.isReminding) { reminders.refresh() }
+        // Pip rests once everything is done.
+        .onChange(of: model.isDayDone) { settle() }
+        .onChange(of: companion.cheers) { AccessibilityNotification.Announcement(companion.line).post() }
+        .sensoryFeedback(.success, trigger: companion.cheers)
+        .onChange(of: [preferences.isReminding, preferences.isSummingUp, preferences.isCelebrating, preferences.isInviting]) {
+            reminders.refresh()
+        }
+        .onChange(of: preferences.isSharingUsage) { if !preferences.isSharingUsage { usage.stop() } }
         .onChange(of: reminders.opened, initial: true) { showReminded() }
         .task {
             for await event in events.events() where event == .habitsSynced { showSynced() }
@@ -96,20 +123,35 @@ struct RootView: View {
         Group {
             switch stage {
             case .welcome:
-                WelcomeView(start: { go(.choose) }, signIn: accounts.map { _ in { go(.signIn) } })
+                WelcomeView(
+                    companion: companion,
+                    start: {
+                        isOnboarding = true
+                        usage.note(.onboardingStarted)
+                        go(.goals)
+                        if companion.line.isEmpty { companion.sayHello() }
+                    },
+                    signIn: accounts.map { _ in { go(.signIn) } })
+            case .goals:
+                GoalsView(companion: companion, gapChanged: move(to:), aims: $aims) { go(.choose) }
             case .choose:
-                ChooseHabitsView(gapChanged: move(to:), chosen: $chosen, makeOwn: { edit(nil) }) {
-                    addChosen()
-                    if !model.all.isEmpty { go(afterChoosing) }
+                ChooseHabitsView(
+                    suggestions: HabitSuggestion.suiting(aims), companion: companion, gapChanged: move(to:),
+                    chosen: $chosen, makeOwn: { edit(nil) }
+                ) { go(.schedule) }
+            case .schedule:
+                ScheduleView(companion: companion, gapChanged: move(to:), back: { go(.choose) }) { frequency, reminder in
+                    addChosen(frequency, reminder)
+                    if !model.all.isEmpty { afterChoosing() }
                 }
             case .signIn:
                 if let accounts {
                     SignInView(
                         accounts: accounts, isReturning: model.all.isEmpty, gapChanged: move(to:),
-                        close: { go(model.all.isEmpty ? .welcome : .home) }
+                        close: { if model.all.isEmpty { go(.welcome) } else { begin() } }
                     ) {
                         model.load()
-                        go(model.all.isEmpty ? .choose : .home)
+                        if model.all.isEmpty { go(.choose) } else { begin() }
                     }
                 }
             case .home:
@@ -123,17 +165,23 @@ struct RootView: View {
                     ComebackView(
                         step: model.firstStep(of: habit), habit: habit, companion: companion, gapChanged: move(to:),
                         start: {
+                            usage.note(.comebackActionSelected)
                             model.select(habit.id)
                             start(habit)
                         },
-                        changePlan: { go(.habits) }, close: { go(.home) })
+                        changePlan: {
+                            usage.note(.comebackActionSelected)
+                            go(.habits)
+                        },
+                        close: { go(.home) })
                 }
             case .checkIn:
                 CheckInView(
                     current: model.energy, gapChanged: move(to:), close: { go(.home) }, choose: plan)
             case .progress:
                 if let history {
-                    HistoryView(history: history, companion: companion, gapChanged: move(to:), close: { go(.home) })
+                    HistoryView(
+                        history: history, companion: companion, gapChanged: move(to:), close: { go(.home) }, openMe: openMe)
                 }
             case .start:
                 if let starting {
@@ -148,7 +196,8 @@ struct RootView: View {
             case .pool:
                 if let habit = model.focus {
                     PoolView(
-                        habit: habit, model: model, size: size, close: { go(.home) }, edit: { edit(habit) }
+                        habit: habit, model: model, size: size, close: { go(.home) }, edit: { edit(habit) },
+                        timed: companion.keepTime
                     ) { pip(size) }
                 }
             case .habits:
@@ -156,13 +205,23 @@ struct RootView: View {
                     habits: model.all, gapChanged: move(to:), close: { go(.home) }, open: { edit($0) }, add: { edit(nil) })
             case .edit:
                 HabitEditorView(
-                    habit: editing, firstStep: editing.flatMap(model.chosenFirstStep), today: model.today, remindersAreOff: reminders.isDenied, gapChanged: move(to:),
+                    habit: editing, firstStep: editing.flatMap(model.chosenFirstStep), today: model.today,
+                    ownCategories: model.ownCategories, remindersAreOff: reminders.isDenied, gapChanged: move(to:),
                     close: { go(editorOrigin) }, save: save, delete: delete)
             case .settings:
                 SettingsView(
-                    preferences: preferences, remindersAreOff: reminders.isDenied, account: accounts?.phase, export: export,
+                    preferences: preferences, remindersAreOff: reminders.isDenied, canShareUsage: usage.isPossible,
+                    account: accounts?.phase, export: export,
                     gapChanged: move(to:), close: { go(model.all.isEmpty ? .choose : .home) },
+                    openMe: openMe, openNotifications: { go(.notifications) },
                     openAccount: { go(accounts?.phase == .guest ? .signIn : .account) })
+            case .me:
+                MeView(
+                    profile: model.profile, points: model.points, badges: model.badges, companion: companion,
+                    gapChanged: move(to:), close: { go(meOrigin) }, save: model.save(_:))
+            case .notifications:
+                NotificationsView(
+                    preferences: preferences, isOff: reminders.isDenied, gapChanged: move(to:), close: openSettings)
             case .account:
                 if let accounts {
                     AccountView(
@@ -181,6 +240,34 @@ struct RootView: View {
 
     private func go(_ next: Stage) {
         withAnimation(PipMotion.travel(reduceMotion: reduceMotion)) { stage = next }
+        settle()
+    }
+
+    /// How Pip holds themselves on this screen.
+    private func settle() {
+        let posture: PipMood = switch stage {
+        case .welcome: .greeting
+        case .goals, .choose, .schedule, .signIn, .settings, .notifications, .edit: .curious
+        case .checkIn: .thinking
+        case .start: .encouraging
+        case .home: model.isDayDone || model.habits.isEmpty ? .resting : .idle
+        default: .idle
+        }
+        companion.settle(into: posture, mayNap: stage == .home)
+    }
+
+    // MARK: Starting out
+
+    private func afterChoosing() {
+        if accounts?.phase == .guest { go(.signIn) } else { begin() }
+    }
+
+    /// Straight into the first habit for somebody new, and home for everybody else.
+    private func begin() {
+        guard isOnboarding else { return go(.home) }
+        isOnboarding = false
+        usage.note(.onboardingCompleted)
+        if let habit = model.focus, !model.isDone(habit) { start(habit) } else { go(.home) }
     }
 
     // MARK: Today
@@ -190,7 +277,13 @@ struct RootView: View {
         go(.start)
     }
 
+    private func openMe() {
+        meOrigin = stage == .progress ? .progress : .settings
+        go(.me)
+    }
+
     private func openProgress() {
+        usage.note(.progressScreenViewed)
         history = model.history()
         go(.progress)
     }
@@ -214,15 +307,20 @@ struct RootView: View {
     private func welcomeBack() {
         let last = visits.record(model.today)
         if last != model.today { lastVisit = last }
-        if stage == .home && model.hasBeenAway(since: last) { go(.comeback) }
+        guard stage == .home else { return }
+        if model.hasBeenAway(since: last) {
+            usage.note(.comebackPromptShown)
+            go(.comeback)
+        } else if greeted.map({ Date.now.timeIntervalSince($0) > 3600 }) ?? true {
+            companion.greet(model.profile.name, at: TimeOfDay(.now))
+        }
+        greeted = .now
     }
 
     // MARK: Habits
 
-    private var afterChoosing: Stage { accounts?.phase == .guest ? .signIn : .home }
-
-    private func addChosen() {
-        model.add(chosen)
+    private func addChosen(_ frequency: HabitFrequency = .daily, _ reminder: TimeOfDay? = nil) {
+        model.add(chosen, frequency: frequency, reminder: reminder)
         chosen = []
     }
 
@@ -235,13 +333,19 @@ struct RootView: View {
     private func save(_ habit: Habit, firstStep: String?) {
         guard model.save(habit, firstStep: firstStep) else { return }
         // They just asked for one, so they want them again.
-        if habit.reminderTime != nil && habit.reminderTime != editing?.reminderTime { preferences.isReminding = true }
+        if habit.reminderTime != nil && habit.reminderTime != editing?.reminderTime {
+            preferences.isReminding = true
+            usage.note(.reminderEnabled)
+        }
+        if let editing, (editing.frequency, editing.reminderTime) != (habit.frequency, habit.reminderTime) {
+            usage.note(.habitRescheduled)
+        }
         // When starting out, what was picked on the screen before comes along.
         if editorOrigin == .choose { addChosen() }
         let isToday = model.focusID == habit.id
         if editing == nil && isToday { companion.meet(habit) }
         switch editorOrigin {
-        case .choose: go(afterChoosing)
+        case .choose: afterChoosing()
         case .pool: go(isToday ? .pool : .home)
         default: go(editorOrigin)
         }
@@ -257,6 +361,7 @@ struct RootView: View {
         let ids = reminders.opened
         guard !ids.isEmpty else { return }
         reminders.opened = []
+        usage.note(.reminderOpened)
         // Not at the cost of something half written, or just begun.
         guard stage != .edit && stage != .signIn && stage != .start else { return }
         model.refresh()
@@ -270,7 +375,7 @@ struct RootView: View {
     private func showSynced() {
         withAnimation(PipMotion.reaction(reduceMotion: reduceMotion)) { model.load() }
         switch stage {
-        case .welcome, .choose: if !model.all.isEmpty { go(.home) }
+        case .welcome, .goals, .choose, .schedule: if !model.all.isEmpty { go(.home) }
         // They were busy on another device.
         case .comeback: if !model.hasBeenAway(since: lastVisit) { go(model.all.isEmpty ? .choose : .home) }
         case .home, .pool, .habits, .checkIn, .progress: if model.all.isEmpty { go(.choose) }
@@ -283,7 +388,7 @@ struct RootView: View {
             if let starting, !model.all.contains(where: { $0.id == starting.id }) {
                 go(model.all.isEmpty ? .choose : .home)
             }
-        case .signIn, .settings, .account: break
+        case .signIn, .settings, .me, .notifications, .account: break
         }
     }
 
@@ -292,8 +397,7 @@ struct RootView: View {
     private func pip(_ size: CGSize) -> some View {
         let place = placement(size)
         let hop: CGFloat = reduceMotion ? 0 : 1
-        let isCurious = [.choose, .signIn, .edit, .checkIn, .settings].contains(stage)
-        return PipView(mood: isCurious ? .curious : companion.mood, width: place.width)
+        return PipView(mood: companion.mood, width: place.width, coat: model.profile.coat)
             .keyframeAnimator(initialValue: 0.0, trigger: companion.hops) { pip, lift in
                 pip.offset(y: -lift * hop)
             } keyframes: { _ in
@@ -327,7 +431,8 @@ struct RootView: View {
         switch stage {
         case .welcome:
             return Placement(width: size.width * 1.72, putting: PipArt.eyes, at: size.height * 0.42, x: middle)
-        case .choose, .signIn, .comeback, .home, .checkIn, .progress, .start, .settings, .account, .habits, .edit:
+        case .goals, .choose, .schedule, .signIn, .comeback, .home, .checkIn, .progress, .start, .settings, .me,
+             .notifications, .account, .habits, .edit:
             // As large as the gap allows, looking over the panel's edge.
             let room = gap.height > 0 ? gap : CGRect(x: 0, y: size.height * 0.18, width: size.width, height: size.height * 0.3)
             let fitted = (room.height - 6) / (PipArt.top - PipArt.waist) * PipArt.width

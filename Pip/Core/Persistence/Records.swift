@@ -12,6 +12,7 @@ enum PipSchemaV1: VersionedSchema {
         [
             HabitRecord.self, EntryRecord.self, StartRecord.self, PendingOperation.self,
             AccountRecord.self, FirstStepRecord.self, CheckInRecord.self,
+            ProfileRecord.self, RewardRecord.self,
         ]
     }
 
@@ -22,6 +23,7 @@ enum PipSchemaV1: VersionedSchema {
         var details: String?
         var category: String
         var icon: String
+        var color: String?
         /// `nil` for habits that are simply done or not.
         var target: Int?
         var unit: String?
@@ -39,6 +41,7 @@ enum PipSchemaV1: VersionedSchema {
             details = habit.details
             category = habit.category
             icon = habit.icon
+            color = habit.color?.rawValue
             if case .amount(let target, let unit) = habit.goal {
                 self.target = target
                 self.unit = unit
@@ -115,6 +118,38 @@ enum PipSchemaV1: VersionedSchema {
         }
     }
 
+    /// At most one.
+    @Model
+    final class ProfileRecord {
+        @Attribute(.unique) var id: UUID
+        var name: String
+        var coat: String
+
+        init(_ profile: Profile) {
+            id = profile.id
+            name = profile.name
+            coat = profile.coat.rawValue
+        }
+    }
+
+    /// Never sent anywhere: the database works out its own, and those replace these.
+    @Model
+    final class RewardRecord {
+        @Attribute(.unique) var id: UUID
+        var kind: String
+        var badge: String?
+        var points: Int
+        var day: String?
+
+        init(_ reward: Reward) {
+            id = reward.id
+            kind = reward.kind.name
+            badge = reward.kind.badge?.rawValue
+            points = reward.points
+            day = reward.day?.description
+        }
+    }
+
     /// A change waiting to be sent to Supabase, stored in the same save as the
     /// change itself so that neither can exist without the other.
     @Model
@@ -161,6 +196,8 @@ typealias EntryRecord = PipSchemaV1.EntryRecord
 typealias StartRecord = PipSchemaV1.StartRecord
 typealias FirstStepRecord = PipSchemaV1.FirstStepRecord
 typealias CheckInRecord = PipSchemaV1.CheckInRecord
+typealias ProfileRecord = PipSchemaV1.ProfileRecord
+typealias RewardRecord = PipSchemaV1.RewardRecord
 typealias PendingOperation = PipSchemaV1.PendingOperation
 typealias AccountRecord = PipSchemaV1.AccountRecord
 
@@ -170,9 +207,10 @@ enum SyncTable: String, CaseIterable, Sendable {
     case starts = "habit_starts"
     case firstSteps = "habit_start_actions"
     case checkIns = "daily_checkins"
+    case profiles
 
     /// Whether its rows only exist along with a habit.
-    var belongsToHabit: Bool { self != .habits && self != .checkIns }
+    var belongsToHabit: Bool { self != .habits && self != .checkIns && self != .profiles }
 
     /// The columns that tell whether a row is already there.
     var identity: String { self == .checkIns ? "user_id,checkin_date" : "id" }

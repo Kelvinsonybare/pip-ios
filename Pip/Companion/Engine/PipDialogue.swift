@@ -1,3 +1,5 @@
+import Foundation
+
 /// What Pip says. Short enough for the bubble, never about what was missed.
 enum PipDialogue {
     static let undone = "No problem"
@@ -10,9 +12,36 @@ enum PipDialogue {
     static let stopped = "Trying counts"
     static let welcomeBack = "There you are!"
     static let motto = "A little is still a lot"
+    static let allDone = "That's everything!"
+    static let replay = "Woohoo!"
+    static let newCoat = "How do I look?"
+    static let timing = "I'll keep the time"
+
+    // MARK: Hello
+
+    /// What somebody hears first, by the clock and by name.
+    static func greeting(_ name: String, at time: TimeOfDay) -> String {
+        let hello = switch time.hour {
+        case 5..<12: "Morning"
+        case 12..<18: "Hey"
+        case 18..<23: "Evening"
+        default: "Hey, night owl"
+        }
+        let personal = "\(hello), \(name)!"
+        // A long name would not fit the bubble.
+        return name.isEmpty || personal.count > 20 ? "\(hello)!" : personal
+    }
+
+    /// For somebody who is still finding out who Pip is.
+    static func introduction(_ count: Int) -> String {
+        let lines = ["Hi! I'm Pip", "I like tiny steps", "No rush, ever", "Days off are fine", "I'm very huggable"]
+        return lines[count % lines.count]
+    }
+
+    // MARK: Habits
 
     static func invitation(_ habit: Habit) -> String {
-        guard habit.isSuggested else { return pick(["Shall we?", "Just a little?", "Got a minute?"], for: habit) }
+        guard habit.isFamiliar else { return pick(["Shall we?", "Just a little?", "Got a minute?"], for: habit) }
         return switch HabitTheme(category: habit.category) {
         case .water: "I'm thirsty"
         case .slate: "Shall we?"
@@ -23,7 +52,7 @@ enum PipDialogue {
     }
 
     static func progress(_ habit: Habit) -> String {
-        guard habit.isSuggested else { return pick(["Nice one", "Look at us go", "Ooh, go on"], for: habit) }
+        guard habit.isFamiliar else { return pick(["Nice one", "Look at us go", "Ooh, go on"], for: habit) }
         return switch HabitTheme(category: habit.category) {
         case .water: "Ahh, better"
         case .slate: "Look at us go"
@@ -34,7 +63,7 @@ enum PipDialogue {
     }
 
     static func done(_ habit: Habit) -> String {
-        guard habit.isSuggested else { return pick(["We did it!", "Clever us!"], for: habit) }
+        guard habit.isFamiliar else { return pick(["We did it!", "Clever us!"], for: habit) }
         return switch HabitTheme(category: habit.category) {
         case .water: "All topped up!"
         case .slate: "We did it!"
@@ -43,6 +72,16 @@ enum PipDialogue {
         case .peach: "Floating!"
         }
     }
+
+    /// An idea for somebody who taps Pip: the smallest way into the habit.
+    static func suggestion(_ step: StartAction) -> String {
+        let idea = "\(step.title)?"
+        return idea.count <= 20 ? idea : step.isTimed ? "Two minutes?" : "Just the first bit?"
+    }
+
+    // MARK: Moments
+
+    static func earned(_ badge: Badge) -> String { "\(badge.name)!" }
 
     /// What to do with the day, never how somebody feels.
     static func plan(_ energy: Energy) -> String {
@@ -75,7 +114,7 @@ enum PipDialogue {
 }
 
 private extension Habit {
-    /// Only then does Pip know what it is about; somebody's own habit in the same
-    /// category may have nothing to do with being thirsty.
-    var isSuggested: Bool { HabitSuggestion.all.contains { $0.name == name && $0.category == category } }
+    /// Only then does Pip know what it is about; another habit in the same category
+    /// may have nothing to do with being thirsty.
+    var isFamiliar: Bool { HabitSuggestion.classics.contains { $0.name == name && $0.category == category } }
 }

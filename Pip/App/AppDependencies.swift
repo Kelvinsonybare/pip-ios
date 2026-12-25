@@ -13,11 +13,13 @@ final class AppDependencies {
     let reminders: Reminders
     let visits: Visits
     let preferences: Preferences
+    let usage: Usage
 
     /// - Parameter backend: the account and its data, which are one service.
     init(
-        container: ModelContainer, backend: (any AccountService & SyncRemote)?, reminderCenter: any ReminderCenter,
-        visits: Visits = Visits(last: nil), preferences: Preferences = Preferences(defaults: nil)
+        container: ModelContainer, backend: (any AccountService & SyncRemote & UsageRemote)?,
+        reminderCenter: any ReminderCenter, visits: Visits = Visits(last: nil),
+        preferences: Preferences = Preferences(defaults: nil), defaults: UserDefaults? = nil
     ) {
         // One context for both, so that each sees what the other saved.
         let context = ModelContext(container)
@@ -28,12 +30,15 @@ final class AppDependencies {
         self.preferences = preferences
         habits = LocalHabitRepository(context: context, events: events)
         reminders = Reminders(habits: habits, events: events, center: reminderCenter, preferences: preferences)
+        let usage = Usage(remote: backend, events: events, preferences: preferences, defaults: defaults)
+        self.usage = usage
         accounts = backend.map { backend in
             let store = SyncStore(context: context)
             return AccountModel(
                 service: backend, store: store,
                 syncer: Syncer(store: store, remote: backend, events: events))
         }
+        accounts?.madeAccount = { usage.note(.accountCreated) }
     }
 
     static func live() throws -> AppDependencies {
@@ -42,7 +47,8 @@ final class AppDependencies {
         }
         return AppDependencies(
             container: try PipModelContainer.make(), backend: backend, reminderCenter: SystemReminderCenter(),
-            visits: Visits(defaults: .standard), preferences: Preferences(defaults: .standard))
+            visits: Visits(defaults: .standard), preferences: Preferences(defaults: .standard),
+            defaults: .standard)
     }
 
     static func forLaunch() throws -> AppDependencies {

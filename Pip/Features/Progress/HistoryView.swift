@@ -7,6 +7,7 @@ struct HistoryView: View {
     let companion: PipCompanion
     let gapChanged: (CGRect) -> Void
     let close: () -> Void
+    let openMe: () -> Void
 
     @Environment(\.reduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -14,18 +15,22 @@ struct HistoryView: View {
     @State private var month: Month
     @State private var day: LocalDay
 
-    init(history: History, companion: PipCompanion, gapChanged: @escaping (CGRect) -> Void, close: @escaping () -> Void) {
+    init(
+        history: History, companion: PipCompanion, gapChanged: @escaping (CGRect) -> Void, close: @escaping () -> Void,
+        openMe: @escaping () -> Void
+    ) {
         self.history = history
         self.companion = companion
         self.gapChanged = gapChanged
         self.close = close
+        self.openMe = openMe
         _month = State(initialValue: Month(history.today))
         _day = State(initialValue: history.today)
     }
 
     /// `nil` for all of them together.
     private var habit: Habit? { history.habits.first { $0.id == habitID } }
-    private var theme: HabitTheme { habit.map { HabitTheme(category: $0.category) } ?? .water }
+    private var theme: HabitTheme { habit?.theme ?? .water }
 
     var body: some View {
         PageLayout(minGap: 130) {
@@ -39,11 +44,13 @@ struct HistoryView: View {
             VStack(alignment: .leading, spacing: PipSpacing.medium) {
                 if history.habits.count > 1 { habits }
                 numbers
+                insights
                 VStack(spacing: PipSpacing.xSmall) {
                     monthHeading
                     calendar
                 }
                 if Month(day) == month { dayDetail } else { invitation }
+                together
             }
             .animation(PipMotion.reaction(reduceMotion: reduceMotion), value: habitID)
             .animation(PipMotion.reaction(reduceMotion: reduceMotion), value: month)
@@ -55,7 +62,7 @@ struct HistoryView: View {
         ChipRow(
             choices: [nil] + history.habits.map { Optional($0.id) }, selection: habitID,
             title: { id in history.habits.first { $0.id == id }?.name ?? "Everything" },
-            theme: { id in history.habits.first { $0.id == id }.map { HabitTheme(category: $0.category) } ?? .water }
+            theme: { id in history.habits.first { $0.id == id }?.theme ?? .water }
         ) { habitID = $0 }
     }
 
@@ -86,6 +93,47 @@ struct HistoryView: View {
         }
         .wholeText()
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var insights: some View {
+        let insights = history.insights(of: habit)
+        if !insights.isEmpty {
+            VStack(alignment: .leading, spacing: PipSpacing.xSmall) {
+                ForEach(insights, id: \.self) { insight in
+                    Text(insight.text)
+                        .font(PipTypography.bubble)
+                        .foregroundStyle(PipColor.ink)
+                        .wholeText()
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(theme.soft, in: .rect(cornerRadius: 22, style: .continuous))
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("insights")
+        }
+    }
+
+    /// The way to points and badges.
+    private var together: some View {
+        Button(action: openMe) {
+            HStack {
+                Text("Points and badges")
+                    .font(PipTypography.button)
+                    .foregroundStyle(PipColor.ink)
+                    .wholeText()
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(PipColor.inkSoft)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: 46)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.pressable)
+        .accessibilityIdentifier("me")
     }
 
     // MARK: Calendar

@@ -72,7 +72,8 @@ final class LocalHabitRepository: HabitRepository {
     }
 
     func log(habitID: UUID, on day: LocalDay, value: Int) throws {
-        let target = try Habit(record: habitRecord(habitID)).goal.target
+        let habit = try habitRecord(habitID).read()
+        let target = habit.goal.target
         let value = max(value, 0)
         let record = try entryRecord(habitID, day)
         let before = record?.value ?? 0
@@ -83,6 +84,7 @@ final class LocalHabitRepository: HabitRepository {
         case (true, false): .habitCompletionUndone(habitID: habitID, day: day)
         default: .habitProgressed(habitID: habitID, day: day, value: value)
         }
+        var badges: [Badge] = []
         try commit(event) {
             let entry = HabitEntry(habitID: habitID, day: day, value: value, loggedAt: .now)
             if let record, value == 0 {
@@ -92,7 +94,13 @@ final class LocalHabitRepository: HabitRepository {
                 if let record { record.write(entry) } else { context.insert(EntryRecord(entry)) }
                 try outbox.add(entry)
             }
+            switch event {
+            case .habitCompleted: badges = try reward(entry, of: habit)
+            case .habitCompletionUndone: try rewardRecords(entry.id).forEach(context.delete)
+            default: break
+            }
         }
+        for badge in badges { events.publish(.badgeEarned(badge)) }
     }
 
     // MARK: Starts
@@ -145,7 +153,11 @@ final class LocalHabitRepository: HabitRepository {
         try commit(.habitStartFinished(habitID: record.habitID, completedStartAction: completedStartAction)) {
             record.durationSeconds = durationSeconds
             record.completedStartAction = completedStartAction
-            try outbox.add(HabitStart(record: record))
+            let start = try record.read()
+            try outbox.add(start)
+            if let reward = RewardRules.starting(start, starts: try starts(habitID: start.habitID), known: try rewards()) {
+                context.insert(RewardRecord(reward))
+            }
         }
     }
 
@@ -164,6 +176,44 @@ final class LocalHabitRepository: HabitRepository {
             if let record { record.write(checkIn) } else { context.insert(CheckInRecord(checkIn)) }
             try outbox.add(checkIn)
         }
+    }
+
+    // MARK: Profile
+
+    func profile() throws -> Profile { try context.fetch(FetchDescriptor<ProfileRecord>()).first?.read() ?? Profile() }
+
+    func save(_ profile: Profile) throws {
+        guard profile.isValid else { throw HabitRepositoryError.invalidProfile }
+        guard try self.profile() != profile else { return }
+        try commit(.profileChanged) {
+            if let record = try context.fetch(FetchDescriptor<ProfileRecord>()).first {
+                record.write(profile)
+            } else {
+                context.insert(ProfileRecord(profile))
+            }
+            try outbox.add(profile)
+        }
+    }
+
+    // MARK: Rewards
+
+    func rewards() throws -> [Reward] { try context.fetch(FetchDescriptor<RewardRecord>()).map { try $0.read() } }
+
+    /// - Returns: the badges that finishing the habit brought.
+    private func reward(_ entry: HabitEntry, of habit: Habit) throws -> [Badge] {
+        var known = try rewards()
+        guard let reward = RewardRules.finishing(entry, known: known) else { return [] }
+        known.append(reward)
+        let monday = entry.day.startOfWeek
+        let week = try entries(from: monday, through: monday.adding(days: 6))
+            .count { $0.habitID == habit.id && $0.value >= habit.goal.target }
+        let badges = RewardRules.badges(known: known, habit: habit, doneThisWeek: week, on: entry.day)
+        for earned in [reward] + badges { context.insert(RewardRecord(earned)) }
+        return badges.compactMap(\.kind.badge)
+    }
+
+    private func rewardRecords(_ id: UUID) throws -> [RewardRecord] {
+        try context.fetch(FetchDescriptor<RewardRecord>(predicate: #Predicate { $0.id == id }))
     }
 
     // MARK: Helpers

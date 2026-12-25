@@ -1,22 +1,29 @@
 import SwiftUI
 
 struct ChooseHabitsView: View {
-    /// Where Pip can stand.
+    let suggestions: [HabitSuggestion]
+    let companion: PipCompanion
     let gapChanged: (CGRect) -> Void
     @Binding var chosen: [HabitSuggestion]
     let makeOwn: () -> Void
     let done: () -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var isShowingAll = false
+
+    /// The rest is a tap away, so that Pip still fits on the page.
+    private var shown: [HabitSuggestion] {
+        isShowingAll ? suggestions : suggestions.enumerated().filter { $0.offset < 6 || chosen.contains($0.element) }.map(\.element)
+    }
 
     var body: some View {
         PageLayout {
             PageHeading(title: "What shall we\nlook after?", detail: "Pick one or two. Small is good.")
         } gap: {
-            Color.clear.onGeometryChange(for: CGRect.self) { $0.frame(in: .named("root")) } action: { gapChanged($0) }
+            PipArea(companion: companion, gapChanged: gapChanged, tap: companion.introduce)
         } panel: {
             LazyVGrid(columns: Array(repeating: GridItem(spacing: 12), count: typeSize.isAccessibilitySize ? 1 : 3), spacing: 12) {
-                ForEach(HabitSuggestion.all) { suggestion in
+                ForEach(shown) { suggestion in
                     let isChosen = chosen.contains(suggestion)
                     Button {
                         if isChosen {
@@ -40,8 +47,11 @@ struct ChooseHabitsView: View {
             CapsuleButton(title: "Let's go", action: done)
                 .disabled(chosen.isEmpty)
                 .padding(.top, PipSpacing.page)
-            QuietButton(title: "Make your own", action: makeOwn)
-                .padding(.top, PipSpacing.xSmall)
+            HStack {
+                if !isShowingAll { QuietButton(title: "More ideas") { isShowingAll = true } }
+                QuietButton(title: "Make your own", action: makeOwn)
+            }
+            .padding(.top, PipSpacing.xSmall)
         }
     }
 }

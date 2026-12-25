@@ -2,13 +2,16 @@ import SwiftUI
 
 /// Pip fills the screen and the words sit in the shadow of their coat.
 struct WelcomeView: View {
+    let companion: PipCompanion
     let start: () -> Void
     /// `nil` when there are no accounts.
     let signIn: (() -> Void)?
 
+    @Environment(\.reduceMotion) private var reduceMotion
+
     var body: some View {
         VStack(spacing: PipSpacing.small) {
-            Spacer()
+            pip
             Text("Small steps.\nBetter days.")
                 .font(PipTypography.title)
                 .multilineTextAlignment(.center)
@@ -48,5 +51,21 @@ struct WelcomeView: View {
                 startPoint: .top, endPoint: .bottom)
             .ignoresSafeArea()
         }
+    }
+
+    /// Tapping Pip gets to know them a little.
+    private var pip: some View {
+        Button(action: companion.introduce) { Color.clear.contentShape(.rect) }
+            .buttonStyle(.plain)
+            .overlay(alignment: .topTrailing) {
+                if !companion.line.isEmpty {
+                    PipBubble(text: companion.line)
+                        .padding(.top, PipSpacing.small)
+                        .transition(.scale(scale: 0.6, anchor: .bottomLeading).combined(with: .opacity))
+                        .allowsHitTesting(false)
+                }
+            }
+            .animation(PipMotion.reaction(reduceMotion: reduceMotion), value: companion.line)
+            .accessibilityLabel(companion.line.isEmpty ? "Meet Pip" : "Pip says: \(companion.line)")
     }
 }

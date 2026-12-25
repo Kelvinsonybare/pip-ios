@@ -6,21 +6,24 @@ private let monday = LocalDay("2026-01-05")!
 
 @MainActor
 struct PipCompanionTests {
-    private static let reactions: [(PipMood, @Sendable (UUID) -> AppEvent)] = [
-        (.happy, { .habitProgressed(habitID: $0, day: monday, value: 1) }),
-        (.celebrating, { .habitCompleted(habitID: $0, day: monday) }),
-        (.calm, { .habitCompletionUndone(habitID: $0, day: monday) }),
-        (.starting, { .habitStarted(habitID: $0, kind: .full) }),
-        (.happy, { .habitStartFinished(habitID: $0, completedStartAction: true) }),
-        (.calm, { .habitStartFinished(habitID: $0, completedStartAction: false) }),
+    /// In the order of what matters more, with the least first.
+    private static let reactions: [(PipMood, Int, @Sendable (UUID) -> AppEvent)] = [
+        (.happy, 1, { .habitProgressed(habitID: $0, day: monday, value: 1) }),
+        (.starting, 1, { .habitStarted(habitID: $0, kind: .full) }),
+        (.happy, 1, { .habitStartFinished(habitID: $0, completedStartAction: true) }),
+        (.idle, 1, { .habitStartFinished(habitID: $0, completedStartAction: false) }),
+        (.happy, 2, { .habitCompleted(habitID: $0, day: monday) }),
+        (.celebrating, 3, { _ in .badgeEarned(.firstStep) }),
     ]
     private let naps = Naps()
+    private let day = Day()
     private let habit = Habit(name: "Read", category: "Learning", icon: "📖", startDate: LocalDay("2026-01-05")!)
     private let pip: PipCompanion
 
     init() {
-        let known = habit
-        pip = PipCompanion(events: AppEventBus(), pause: naps.pause) { _ in known }
+        let (known, day) = (habit, day)
+        pip = PipCompanion(
+            events: AppEventBus(), around: .init(habit: { _ in known }, isDayDone: { day.isDone }), pause: naps.pause)
     }
 
     @Test func cheersForAStartAndForStopping() {
@@ -34,37 +37,36 @@ struct PipCompanionTests {
         #expect(pip.line == PipDialogue.stopped)
     }
 
-    @Test func aCelebrationComesFirst() {
-        pip.react(to: .habitCompleted(habitID: habit.id, day: habit.startDate))
-        let line = pip.line
-        pip.react(to: .habitStarted(habitID: habit.id, kind: .full))
-        pip.react(to: .habitStartFinished(habitID: habit.id, completedStartAction: true))
-        #expect(pip.mood == .celebrating)
-        #expect(pip.line == line)
+    @Test func onlyWhatMattersAsMuchCutsAReactionShort() {
+        for (before, first, one) in Self.reactions {
+            for (after, second, other) in Self.reactions {
+                pip.react(to: .habitCompletionUndone(habitID: habit.id, day: monday))
+                #expect(pip.mood == .idle, "taking something back ends any celebration")
+                pip.react(to: one(habit.id))
+                let line = pip.line
+                pip.react(to: other(habit.id))
+                #expect(pip.mood == (second >= first ? after : before), "\(one(habit.id)), \(other(habit.id))")
+                if second < first { #expect(pip.line == line) }
+            }
+        }
     }
 
-    @Test func aDeclinedOfferIsForgotten() {
+    @Test func theLastOneOfTheDayIsAMilestone() {
+        pip.react(to: .habitCompleted(habitID: habit.id, day: monday))
+        #expect(pip.mood == .happy && pip.cheers == 0)
+        day.isDone = true
+        pip.react(to: .habitCompleted(habitID: habit.id, day: monday))
+        #expect(pip.mood == .celebrating && pip.cheers == 1)
+        #expect(pip.line == PipDialogue.allDone)
+    }
+
+    @Test func theInvitationComesBackAfterAnOffer() {
         pip.look(at: habit, isDone: false)
         let invitation = pip.line
         pip.offerStart()
         #expect(pip.line == PipDialogue.offer)
-        pip.withdraw()
         pip.look(at: habit, isDone: false)
         #expect(pip.line == invitation)
-    }
-
-    @Test func everyReactionFollowsEveryOtherOneButACelebration() {
-        for (before, first) in Self.reactions {
-            for (after, second) in Self.reactions {
-                let events = [first(habit.id), second(habit.id)]
-                pip.react(to: .habitCompletionUndone(habitID: habit.id, day: monday))
-                events.forEach { pip.react(to: $0) }
-                // Only taking back what is being celebrated ends it early.
-                let isKept = before == .celebrating && events[1] != .habitCompletionUndone(habitID: habit.id, day: monday)
-                #expect(pip.mood == (isKept ? .celebrating : after), "\(events)")
-                #expect(!pip.line.isEmpty)
-            }
-        }
     }
 
     @Test func aReactionEndsByItself() async {
@@ -72,7 +74,8 @@ struct PipCompanionTests {
         await naps.wait(for: 1)
         #expect(naps.durations == [.seconds(2.6)])
         await naps.end(0)
-        #expect(pip.mood == .waving)
+        #expect(pip.mood == .idle)
+        #expect(pip.line == PipDialogue.done(habit), "the words stay")
     }
 
     @Test func anOldReactionDoesNotEndTheNewOne() async {
@@ -80,54 +83,108 @@ struct PipCompanionTests {
         await naps.wait(for: 1)
         pip.react(to: .habitCompleted(habitID: habit.id, day: monday))
         await naps.wait(for: 2)
+        let line = pip.line
         await naps.end(0)
-        #expect(pip.mood == .celebrating)
+        pip.react(to: .habitProgressed(habitID: habit.id, day: monday, value: 1))
+        #expect(pip.line == line, "still busy")
         await naps.end(1)
-        #expect(pip.mood == .waving)
+        #expect(pip.mood == .idle)
+    }
+
+    @Test func saysHelloFirstAndTheRestAfterwards() async {
+        pip.look(at: habit, isDone: false)
+        let invitation = pip.line
+        pip.greet("Ada", at: TimeOfDay(hour: 9, minute: 0))
+        #expect(pip.mood == .greeting && pip.line == "Morning, Ada!")
+        pip.offerStart()
+        pip.look(at: habit, isDone: false)
+        #expect(pip.line == "Morning, Ada!", "one thing at a time")
+        await naps.wait(for: 1)
+        await naps.end(0)
+        #expect(pip.mood == .idle && pip.line == invitation)
+    }
+
+    @Test func fallsAsleepWhenNobodyIsThereAndWakesUp() async {
+        pip.settle(into: .idle, mayNap: true)
+        await naps.wait(for: 1)
+        await naps.end(0)
+        #expect(pip.mood == .resting)
+        pip.look(at: habit, isDone: false)
+        #expect(pip.mood == .idle)
+        await naps.wait(for: 2)
+        await naps.end(1)
+        pip.tap()
+        #expect(pip.mood == .encouraging)
+    }
+
+    @Test func holdsThemselvesTheWayTheScreenAsks() async {
+        for mood in [PipMood.curious, .thinking, .encouraging, .resting] {
+            pip.settle(into: mood)
+            #expect(pip.mood == mood)
+        }
+        pip.react(to: .habitCompleted(habitID: habit.id, day: monday))
+        pip.settle(into: .curious)
+        #expect(pip.mood == .happy, "a reaction goes on")
+        await naps.wait(for: 1)
+        await naps.end(0)
+        #expect(pip.mood == .curious)
     }
 
     @Test func keepsQuietCompanyWhileTheTimeRuns() async {
+        pip.settle(into: .encouraging)
         pip.react(to: .habitStarted(habitID: habit.id, kind: .twoMinute))
         await naps.wait(for: 1)
         await naps.end(0)
-        #expect(pip.mood == .calm)
-        pip.react(to: .habitStartFinished(habitID: habit.id, completedStartAction: true))
-        await naps.wait(for: 2)
-        await naps.end(1)
-        #expect(pip.mood == .waving)
+        #expect(pip.mood == .idle)
     }
 
     @Test func whatIsNotForPipChangesNothing() {
         let (mood, line, hops) = (pip.mood, pip.line, pip.hops)
         for event in [
             AppEvent.habitCreated(habitID: habit.id), .habitUpdated(habitID: habit.id), .habitDeleted(habitID: habit.id),
-            .checkedIn(day: monday, energy: .slow), .habitsSynced,
+            .checkedIn(day: monday, energy: .slow), .profileChanged, .habitsSynced,
         ] { pip.react(to: event) }
         #expect(pip.mood == mood && pip.line == line && pip.hops == hops)
     }
 
-    @Test func everyTapGetsAnAnswer() {
-        var lines: Set<String> = []
-        for count in 1...3 {
-            pip.tickle()
-            #expect(pip.hops == count)
-            lines.insert(pip.line)
-        }
-        #expect(lines.count == 3)
-        #expect(pip.mood == .happy)
+    @Test func aTapHasAnIdeaAndThenItTickles() {
+        var taps = 0
+        pip.tapped = { taps += 1 }
+        pip.look(at: habit, isDone: false)
+        pip.tap()
+        #expect(pip.mood == .encouraging && pip.line == "Read one page?")
+        pip.tap()
+        let tickled = pip.line
+        pip.tap()
+        #expect(pip.mood == .happy && pip.line != tickled)
+        pip.look(at: habit, isDone: true)
+        pip.tap()
+        #expect(pip.mood == .celebrating, "once more")
+        #expect(taps == 4 && pip.hops == 4)
     }
 
     @Test func nothingPipSaysIsAboutWhatWasMissed() {
         var lines = [
             PipDialogue.undone, PipDialogue.met, PipDialogue.dayOff, PipDialogue.offer, PipDialogue.starting,
-            PipDialogue.halfway, PipDialogue.begun, PipDialogue.stopped, PipDialogue.welcomeBack,
+            PipDialogue.halfway, PipDialogue.begun, PipDialogue.stopped, PipDialogue.welcomeBack, PipDialogue.allDone,
+            PipDialogue.replay, PipDialogue.newCoat, PipDialogue.timing,
         ]
         for energy in Energy.allCases { lines.append(PipDialogue.plan(energy)) }
         for trend in [History.Trend.fresh, .steady, .more] { lines.append(PipDialogue.lookBack(trend)) }
         for count in 1...3 { lines.append(PipDialogue.tickled(count)) }
+        for count in 0..<5 { lines.append(PipDialogue.introduction(count)) }
+        for badge in Badge.allCases { lines.append(PipDialogue.earned(badge)) }
+        for hour in 0..<24 {
+            for name in ["", "Ada", "Wolfeschlegelsteinhausen"] {
+                lines.append(PipDialogue.greeting(name, at: TimeOfDay(hour: hour, minute: 0)))
+            }
+        }
         for suggestion in HabitSuggestion.all {
             let habit = suggestion.habit(startingOn: monday, createdAt: .now)
-            lines += [PipDialogue.invitation(habit), PipDialogue.progress(habit), PipDialogue.done(habit)]
+            lines += [
+                PipDialogue.invitation(habit), PipDialogue.progress(habit), PipDialogue.done(habit),
+                PipDialogue.suggestion(.of(habit)),
+            ]
         }
         for line in lines {
             #expect((1...20).contains(line.count), "fits the bubble: \(line)")
@@ -137,6 +194,9 @@ struct PipCompanionTests {
         }
     }
 }
+
+@MainActor
+private final class Day { var isDone = false }
 
 /// Pauses that end when the test says so.
 @MainActor

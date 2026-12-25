@@ -48,6 +48,8 @@ private struct Everything: Equatable {
     let starts: Set<UUID>
     let steps: Set<String>
     let checkIns: [CheckIn]
+    let profile: Profile
+    let rewards: Set<String>
 
     @MainActor
     init(_ phone: Phone) throws {
@@ -58,6 +60,8 @@ private struct Everything: Equatable {
         starts = Set(try all.flatMap { try phone.habits.starts(habitID: $0.id) }.map(\.id))
         steps = Set(try phone.habits.firstSteps().map { "\($0.habitID) \($0.title)" })
         checkIns = try phone.habits.checkIns()
+        profile = try phone.habits.profile()
+        rewards = Set(try phone.habits.rewards().map { "\($0.kind) \($0.id) \($0.points)" })
     }
 }
 
@@ -156,7 +160,7 @@ struct SyncTests {
             let phone = phones.randomElement(using: &dice)!
             let day = monday.adding(days: Int.random(in: 0...2, using: &dice))
             let habit = try phone.habits.habits().randomElement(using: &dice)
-            switch Int.random(in: 0...11, using: &dice) {
+            switch Int.random(in: 0...12, using: &dice) {
             case 0:
                 try phone.habits.create(Habit(
                     name: "Habit \(step)", category: "Learning", icon: "📖", startDate: monday,
@@ -177,6 +181,8 @@ struct SyncTests {
                 if let habit { try phone.habits.setFirstStep(step % 3 == 0 ? nil : "Step \(step)", habitID: habit.id) }
             case 8:
                 try phone.habits.save(CheckIn(day: day, energy: Energy.allCases.randomElement(using: &dice)!))
+            case 12:
+                try phone.habits.save(Profile(name: "Name \(step)", coat: Coat.allCases.randomElement(using: &dice)!))
             case 9:
                 backend.isOnline.toggle()
             default:
@@ -191,11 +197,42 @@ struct SyncTests {
         let stored = try backend.stored()
         #expect(first.entries.count == stored.completions.count, "and the server has the same")
         #expect(first.starts.count == stored.starts.count)
+        #expect(first.rewards.count == stored.rewards.count)
+        #expect(stored.profiles.isEmpty || first.profile == stored.profiles.first?.profile)
         #expect(Set(first.habits.map(\.name)) == Set(stored.habits.map(\.habit.name)))
         for phone in phones {
             #expect(try phone.store.pendingCount() == 0)
             #expect(phone.accounts.syncer.status == .saved)
         }
+    }
+
+    @Test func pointsAndTheProfileFollowTheAccount() async throws {
+        let phone = try Phone(backend)
+        let habit = makeHabit()
+        try phone.habits.create(habit)
+        try phone.habits.log(habitID: habit.id, on: monday, value: 10)
+        try phone.habits.save(Profile(name: "Ada", coat: .mint))
+        #expect(try phone.habits.rewards().map(\.points).sorted() == [10, 20], "before there is an account")
+        try await phone.signIn()
+        #expect(try phone.habits.rewards().map(\.points).sorted() == [10, 20], "the server agrees")
+
+        let other = try Phone(backend)
+        try await other.signIn()
+        #expect(try other.habits.profile() == Profile(name: "Ada", coat: .mint))
+        #expect(try other.habits.rewards().map(\.points).sorted() == [10, 20])
+
+        backend.isOnline = false
+        try other.habits.log(habitID: habit.id, on: monday.adding(days: 1), value: 10)
+        try await other.settle()
+        #expect(try other.habits.rewards().count == 3, "earned without a connection")
+        backend.isOnline = true
+        try await other.sync()
+        try await phone.sync()
+        #expect(try phone.habits.rewards().count == 3)
+
+        try await phone.accounts.signOut()
+        #expect(try phone.habits.rewards().isEmpty)
+        #expect(try phone.habits.profile() == Profile())
     }
 
     @Test func changesMadeOfflineArriveLater() async throws {
@@ -420,6 +457,12 @@ struct SupabaseFormatTests {
         #expect(data.starts.first?.start.durationSeconds == 120)
         #expect(data.firstSteps.first?.step.title == "Open the book")
         #expect(data.checkIns.map(\.checkIn) == [CheckIn(day: LocalDay("2026-01-05")!, energy: .lowMotivation)])
+        #expect(habit.color == .violet && paused.color == nil)
+        #expect(data.profiles.map(\.profile) == [Profile(name: "Ada", coat: .mint)])
+        let rewards = data.rewards.compactMap(\.reward)
+        #expect(rewards.map(\.kind) == [.start, .completion, .badge(.firstStep)])
+        #expect(rewards.map(\.points) == [5, 10, 20])
+        #expect(rewards[1].id == data.completions.last?.entry.id)
     }
 
     @Test func sendsWhatSupabaseAccepts() throws {
@@ -439,6 +482,7 @@ struct SupabaseFormatTests {
         #expect(try text(rows: data.starts) == text(sent["starts"]))
         #expect(try text(rows: data.firstSteps) == text(sent["start_actions"]))
         #expect(try text(rows: data.checkIns) == text(sent["checkins"]))
+        #expect(try text(rows: data.profiles) == text(sent["profiles"]))
     }
 
     @Test func tellsARefusedChangeFromATroubledServer() {

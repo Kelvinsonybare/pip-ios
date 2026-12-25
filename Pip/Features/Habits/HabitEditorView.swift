@@ -3,6 +3,8 @@ import SwiftUI
 /// Makes a habit, or changes one.
 struct HabitEditorView: View {
     let today: LocalDay
+    /// The ones that somebody made up for other habits.
+    let ownCategories: [String]
     /// Whether the user turned notifications off for Pip.
     let remindersAreOff: Bool
     /// Where Pip can stand.
@@ -16,13 +18,18 @@ struct HabitEditorView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var draft: HabitDraft
     @State private var isDeleting = false
+    /// The category is being typed.
+    @State private var isNamingCategory = false
+    @State private var isShowingMore = false
     @FocusState private var isTyping: Bool
 
     init(
-        habit: Habit?, firstStep: String?, today: LocalDay, remindersAreOff: Bool, gapChanged: @escaping (CGRect) -> Void,
+        habit: Habit?, firstStep: String?, today: LocalDay, ownCategories: [String], remindersAreOff: Bool,
+        gapChanged: @escaping (CGRect) -> Void,
         close: @escaping () -> Void, save: @escaping (Habit, String?) -> Void, delete: @escaping (Habit) -> Void
     ) {
         self.today = today
+        self.ownCategories = ownCategories
         self.remindersAreOff = remindersAreOff
         self.gapChanged = gapChanged
         self.close = close
@@ -31,7 +38,7 @@ struct HabitEditorView: View {
         _draft = State(initialValue: HabitDraft(habit, firstStep: firstStep))
     }
 
-    private var theme: HabitTheme { HabitTheme(category: draft.category) }
+    private var theme: HabitTheme { draft.color ?? HabitTheme(category: draft.category) }
 
     var body: some View {
         PageLayout(minGap: 130) {
@@ -48,14 +55,25 @@ struct HabitEditorView: View {
         } panel: {
             VStack(spacing: PipSpacing.medium) {
                 name
-                categories
+                VStack(spacing: PipSpacing.small) {
+                    categories
+                    if isNamingCategory { categoryName }
+                }
                 VStack(spacing: PipSpacing.small) {
                     amount
                     measures
                 }
                 firstStep
-                days
+                VStack(spacing: PipSpacing.small) {
+                    rhythm
+                    if draft.timesAWeek == nil {
+                        WeekdayPicker(frequency: $draft.frequency, theme: theme)
+                    } else {
+                        times
+                    }
+                }
                 reminder
+                more
                 VStack(spacing: PipSpacing.xSmall) {
                     buttons
                 }
@@ -64,7 +82,10 @@ struct HabitEditorView: View {
             .animation(PipMotion.reaction(reduceMotion: reduceMotion), value: draft.category)
             .animation(PipMotion.reaction(reduceMotion: reduceMotion), value: draft.measure)
             .animation(PipMotion.reaction(reduceMotion: reduceMotion), value: draft.target)
-            .animation(PipMotion.reaction(reduceMotion: reduceMotion), value: draft.days)
+            .animation(PipMotion.reaction(reduceMotion: reduceMotion), value: draft.frequency)
+            .animation(PipMotion.reaction(reduceMotion: reduceMotion), value: draft.color)
+            .animation(PipMotion.reaction(reduceMotion: reduceMotion), value: isNamingCategory)
+            .animation(PipMotion.reaction(reduceMotion: reduceMotion), value: isShowingMore)
             .animation(PipMotion.reaction(reduceMotion: reduceMotion), value: draft.isReminding)
         }
         .scrollDismissesKeyboard(.interactively)
@@ -93,12 +114,27 @@ struct HabitEditorView: View {
     }
 
     private var categories: some View {
+        let known = HabitCategory.all + ownCategories
         // Another version of the app may know other ones.
-        let choices = HabitCategory.all.contains(draft.category)
-            ? HabitCategory.all : [draft.category] + HabitCategory.all
+        let choices = known.contains(draft.category) || isNamingCategory ? known : [draft.category] + known
+        // The last one makes room for a new one.
         return ChipRow(
-            choices: choices, selection: draft.category, title: { $0 }, theme: HabitTheme.init(category:)
-        ) { draft.category = $0 }
+            choices: choices.map(Optional.some) + [nil], selection: isNamingCategory ? nil : draft.category,
+            title: { $0 ?? String(localized: "Your own") }, theme: { $0.map(HabitTheme.init(category:)) ?? theme }
+        ) { category in
+            isNamingCategory = category == nil
+            draft.category = category ?? ""
+        }
+    }
+
+    private var categoryName: some View {
+        TextField("Category", text: $draft.category, prompt: Text("What is it part of?").foregroundStyle(PipColor.inkSoft))
+            .font(PipTypography.body)
+            .foregroundStyle(PipColor.ink)
+            .multilineTextAlignment(.center)
+            .submitLabel(.done)
+            .frame(minHeight: 46)
+            .accessibilityLabel("Category")
     }
 
     // MARK: How much
@@ -190,26 +226,35 @@ struct HabitEditorView: View {
 
     // MARK: When
 
-    private var days: some View {
-        HStack(spacing: PipSpacing.xSmall) {
-            ForEach(Weekday.inOrder, id: \.self) { day in
-                let isChosen = draft.days.contains(day)
-                Button { draft.toggle(day) } label: {
-                    Text(day.initial)
-                        .font(PipTypography.bubble)
-                        .foregroundStyle(isChosen ? PipColor.background : PipColor.inkSoft)
-                        .frame(maxWidth: 46, minHeight: 46)
-                        .background(isChosen ? theme.strong : PipColor.track, in: Circle())
-                        .frame(maxWidth: .infinity)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.pressable)
-                .accessibilityLabel(day.name)
-                .accessibilityAddTraits(isChosen ? .isSelected : [])
-            }
+    private var rhythm: some View {
+        ChipRow(
+            choices: [false, true], selection: draft.timesAWeek != nil,
+            title: { $0 ? String(localized: "Times a week") : String(localized: "On these days") }, theme: { _ in theme }
+        ) { isLoose in
+            guard isLoose != (draft.timesAWeek != nil) else { return }
+            draft.timesAWeek = isLoose ? 3 : nil
         }
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        .sensoryFeedback(.selection, trigger: draft.days)
+    }
+
+    /// On whichever days suit.
+    private var times: some View {
+        let times = draft.timesAWeek ?? 1
+        return HStack(spacing: PipSpacing.small) {
+            RoundButton(symbol: "minus", label: "Fewer times") { draft.timesAWeek = times - 1 }
+                .disabled(times <= 1)
+                .opacity(times <= 1 ? 0.35 : 1)
+            Text(HabitFrequency.weeklyTarget(times).summary)
+                .font(PipTypography.button)
+                .foregroundStyle(PipColor.ink)
+                .multilineTextAlignment(.center)
+                .wholeText()
+                .frame(maxWidth: .infinity, minHeight: 46)
+                .accessibilityIdentifier("times")
+            RoundButton(symbol: "plus", label: "More times") { draft.timesAWeek = times + 1 }
+                .disabled(times >= 7)
+                .opacity(times >= 7 ? 0.35 : 1)
+        }
+        .sensoryFeedback(.selection, trigger: times)
     }
 
     private var reminder: some View {
@@ -235,6 +280,81 @@ struct HabitEditorView: View {
         let time = Binding { draft.reminderTime.date } set: { draft.reminderTime = TimeOfDay($0) }
         return DatePicker("Time", selection: time, displayedComponents: .hourAndMinute)
             .labelsHidden()
+    }
+
+    // MARK: More
+
+    /// Nobody needs any of this.
+    @ViewBuilder private var more: some View {
+        if isShowingMore {
+            VStack(alignment: .leading, spacing: PipSpacing.medium) {
+                icons
+                colours
+                TextField(
+                    "Note", text: $draft.note, prompt: Text("A note to yourself").foregroundStyle(PipColor.inkSoft),
+                    axis: .vertical
+                )
+                .font(PipTypography.body)
+                .foregroundStyle(PipColor.ink)
+                .accessibilityLabel("Note")
+                .padding(.horizontal, 18)
+                .padding(.vertical, 12)
+                .frame(minHeight: 46)
+                .background(PipColor.track, in: .rect(cornerRadius: 23, style: .continuous))
+                starts
+            }
+        } else {
+            QuietButton(title: "More choices") { isShowingMore = true }
+        }
+    }
+
+    private var icons: some View {
+        let own = HabitCategory.icon(draft.category)
+        let choices = HabitCategory.icons.filter { $0 != own && $0 != draft.icon }
+        return ChipRow(
+            choices: [own] + (draft.icon.map { $0 == own ? [] : [$0] } ?? []) + choices, selection: draft.icon ?? own,
+            title: { $0 }, theme: { _ in theme }
+        ) { draft.icon = $0 == own ? nil : $0 }
+    }
+
+    private var colours: some View {
+        HStack(spacing: 0) {
+            ForEach(HabitTheme.allCases, id: \.self) { choice in
+                let isChosen = choice == theme
+                Button { draft.color = choice } label: {
+                    Squiggle(theme: choice, progress: 1)
+                        .frame(width: 30, height: 14)
+                        .padding(11)
+                        .frame(minHeight: 46)
+                        .background(choice.soft, in: .rect(cornerRadius: 16, style: .continuous))
+                        .overlay {
+                            if isChosen {
+                                RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(PipColor.ink, lineWidth: 2)
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel(choice.title)
+                .accessibilityAddTraits(isChosen ? .isSelected : [])
+            }
+        }
+        .sensoryFeedback(.selection, trigger: theme)
+    }
+
+    private var starts: some View {
+        let first = min(draft.original?.startDate ?? today, today)
+        let date = Binding { (draft.startDate ?? today).date } set: { draft.startDate = LocalDay($0) }
+        return DatePicker(
+            selection: date, in: first.date...today.adding(days: 365).date, displayedComponents: .date
+        ) {
+            Text("Starts")
+                .font(PipTypography.button)
+                .foregroundStyle(PipColor.ink)
+        }
+        .tint(theme.strong)
+        .frame(minHeight: 46)
     }
 
     // MARK: Done

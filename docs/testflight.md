@@ -51,7 +51,8 @@ in. To have them too, first follow "Accounts" in the [README](../README.md).
 you. **Contact details** are yours to fill in; Apple needs them, testers see only the feedback email.
 
 **App Privacy** (needed for the App Store, not for TestFlight). Without accounts, "Data Not Collected". With them: email
-address, name, user ID and other user content; all linked to the person, for app functionality, none for tracking.
+address, name, user ID and other user content; all linked to the person, for app functionality, none for tracking. And
+product interaction, for analytics, not linked: only people who turn on "Help Pip get better" share it.
 
 ## Try these on a real iPhone first
 
@@ -63,8 +64,15 @@ The automatic tests run in a simulator, which can't tell you everything:
 - Aeroplane mode: do something, close Pip, open it again. It is still there.
 - With accounts: sign in on two phones, then change something on each.
 
+## When something goes wrong
+
+Apple collects crashes from testers, and later from everybody who shares them. In Xcode, open **Window → Organizer →
+Crashes**, pick Pip, and it shows the line of code. Feedback with screenshots is in App Store Connect, under
+**TestFlight → Feedback**. Pip has no crash reporter of its own, so nothing more has to be explained in the privacy text.
+
 ## Before the App Store
 
-- Revoke Apple's sign-in tokens when an account is deleted (see the README). Apple asks for this once Sign in with Apple
-  is used.
+- Put Apple's private key on the server, so that sign-in tokens are revoked when an account is deleted (see the README).
+  Apple asks for this once Sign in with Apple is used.
+- Decide on [backups](backups.md).
 - Screenshots for the store, an age rating, and a support page.

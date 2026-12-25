@@ -7,6 +7,8 @@ struct PoolView<Figure: View>: View {
     let size: CGSize
     let close: () -> Void
     let edit: () -> Void
+    /// The clock was started.
+    let timed: () -> Void
     /// Pip exactly as they stand behind the water, to be drawn again beneath
     /// the surface.
     @ViewBuilder let pip: Figure
@@ -16,8 +18,9 @@ struct PoolView<Figure: View>: View {
     @State private var splash = 0.0
 
     private var value: Int { model.value(habit) }
+    private var clock: MinuteClock? { model.clock?.habitID == habit.id ? model.clock : nil }
     private var isOnce: Bool { habit.goal == .once }
-    private var theme: HabitTheme { HabitTheme(category: habit.category) }
+    private var theme: HabitTheme { habit.theme }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -36,6 +39,22 @@ struct PoolView<Figure: View>: View {
             } completion: {
                 withAnimation(.easeOut(duration: 1.6)) { splash = 0 }
             }
+        }
+        .task(id: clock) {
+            guard let clock else { return }
+            // Also passes while the phone sleeps.
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(max(clock.nextMinute.timeIntervalSinceNow, 0.05)))
+                if !Task.isCancelled { model.tick() }
+            }
+        }
+        .onChange(of: clock == nil) {
+            // The screen may not go dark halfway.
+            UIApplication.shared.isIdleTimerDisabled = clock != nil
+        }
+        .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
+            model.stopClock()
         }
         .sensoryFeedback(trigger: value) { old, new in
             let target = habit.goal.target
@@ -115,7 +134,7 @@ struct PoolView<Figure: View>: View {
                     .font(PipTypography.body)
                     .foregroundStyle(PipColor.inkSoft)
                 Spacer()
-                if value == 0 {
+                if value == 0 && clock == nil {
                     Text(isOnce ? "Tap when it's done" : "Tap to add \(habit.goal.step.formatted())")
                         .font(PipTypography.bubble)
                         .foregroundStyle(PipColor.ink)
@@ -125,10 +144,50 @@ struct PoolView<Figure: View>: View {
             // Taps on the words belong to the water behind them.
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+            if habit.goal.isTime {
+                clockButton
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, PipSpacing.medium)
+            }
         }
         .padding(.horizontal, PipSpacing.page)
         .padding(.top, PipSpacing.small)
         .padding(.bottom, PipSpacing.medium)
+    }
+}
+
+private extension PoolView {
+    /// Counts the minutes, so that nobody has to.
+    var clockButton: some View {
+        Button {
+            if clock == nil {
+                model.startClock(for: habit)
+                timed()
+            } else {
+                model.stopClock()
+            }
+        } label: {
+            HStack(spacing: PipSpacing.small) {
+                Image(systemName: clock == nil ? "play.fill" : "pause.fill")
+                    .font(.system(size: 15, weight: .semibold))
+                if let clock {
+                    TimelineView(.periodic(from: clock.since, by: 1)) { timeline in
+                        Text(Duration.seconds(clock.seconds(at: timeline.date)).formatted(.time(pattern: .minuteSecond)))
+                            .monospacedDigit()
+                    }
+                } else {
+                    Text("Start the clock")
+                }
+            }
+            .font(PipTypography.button)
+            .foregroundStyle(PipColor.onInk)
+            .padding(.horizontal, PipSpacing.page)
+            .frame(minHeight: 52)
+            .background(PipColor.ink, in: Capsule())
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel(clock == nil ? "Start the clock" : "Stop the clock")
+        .accessibilityIdentifier("minutes")
     }
 }
 

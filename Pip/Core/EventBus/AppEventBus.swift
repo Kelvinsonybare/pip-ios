@@ -14,6 +14,9 @@ enum AppEvent: Equatable, Sendable {
     case habitCompleted(habitID: UUID, day: LocalDay)
     case habitCompletionUndone(habitID: UUID, day: LocalDay)
     case checkedIn(day: LocalDay, energy: Energy)
+    case badgeEarned(Badge)
+    /// Their name, or what Pip wears.
+    case profileChanged
     /// Changes made on another device have arrived.
     case habitsSynced
 }

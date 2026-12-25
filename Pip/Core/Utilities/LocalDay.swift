@@ -49,6 +49,9 @@ struct LocalDay: Hashable, Sendable {
         return LocalDay(date, in: .gmt)
     }
 
+    /// The Monday. ISO weeks everywhere, like the database's.
+    var startOfWeek: LocalDay { adding(days: 1 - weekday.rawValue) }
+
     // Always Gregorian, whatever calendar the device displays.
     private static func calendar(_ timeZone: TimeZone) -> Calendar {
         var calendar = Calendar(identifier: .gregorian)

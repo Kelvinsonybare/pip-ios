@@ -11,7 +11,7 @@ permissions:
 jobs:
   app:
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v5
       - name: Build and test
@@ -35,6 +35,13 @@ jobs:
               case "$file" in *.png) cp "raw/$file" "screenshots/${name%%_*}.png" ;; esac
             done
           ls screenshots
+      - name: Temporary previews
+        if: ${{ !cancelled() }}
+        run: |
+          for f in screenshots/*.png; do
+            sips -Z 1000 -s format jpeg -s formatOptions 70 "$f" --out p.jpg >/dev/null
+            echo "@@$(basename "$f" .png)"; base64 -b 4000 -i p.jpg; echo "@@end"
+          done
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
@@ -73,6 +80,10 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: 3.8.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test supabase/functions/revoke-apple/apple.test.ts
       - run: supabase start -x studio,realtime,storage-api,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta
       - run: supabase test db
       # Auth reads its email template before the server that has it is up, and then

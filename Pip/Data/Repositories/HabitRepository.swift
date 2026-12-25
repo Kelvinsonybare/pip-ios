@@ -5,6 +5,7 @@ enum HabitRepositoryError: Error, Equatable {
     case habitNotFound
     case startNotFound
     case invalidFirstStep
+    case invalidProfile
 }
 
 /// The only way features read or change habits.
@@ -38,4 +39,10 @@ protocol HabitRepository {
     func checkIn(on day: LocalDay) throws -> CheckIn?
     /// Replaces an earlier one of the same day.
     func save(_ checkIn: CheckIn) throws
+
+    func profile() throws -> Profile
+    func save(_ profile: Profile) throws
+
+    /// Earned by `log` and `finishStart`.
+    func rewards() throws -> [Reward]
 }

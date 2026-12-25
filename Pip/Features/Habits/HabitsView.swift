@@ -34,7 +34,7 @@ private struct HabitRowLabel: View {
     let habit: Habit
 
     var body: some View {
-        let theme = HabitTheme(category: habit.category)
+        let theme = habit.theme
         HStack(spacing: 14) {
             Squiggle(theme: theme, progress: habit.isActive ? 1 : 0)
                 .frame(width: 44, height: 18)
@@ -42,7 +42,7 @@ private struct HabitRowLabel: View {
                 .padding(.vertical, 15)
                 .background(habit.isActive ? theme.soft : PipColor.track, in: .rect(cornerRadius: 16, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
-                Text(habit.name)
+                Text("\(habit.name) \(Text(habit.icon).font(PipTypography.caption))")
                     .font(PipTypography.headline)
                     .foregroundStyle(habit.isActive ? PipColor.ink : PipColor.inkSoft)
                 Text(detail)

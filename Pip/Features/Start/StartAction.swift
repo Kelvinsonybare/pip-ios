@@ -43,6 +43,12 @@ struct StartAction: Equatable, Sendable {
         (["clean", "cleaning", "tidy", "tidying"], StartAction(title: "Put away three things", isTimed: true)),
         (["meditate", "meditation", "breathe", "breathing"], sit),
         (["call", "phone"], StartAction(title: "Find their number", isTimed: false)),
+        (["sleep", "bed", "bedtime", "night"], StartAction(title: "Put your phone down", isTimed: false)),
+        (["plan", "planning", "todo"], StartAction(title: "Jot down one thing", isTimed: false)),
+        (["spending", "money", "budget", "saving", "savings"], StartAction(title: "Note one thing", isTimed: false)),
+        (["friend", "friends", "hi", "hello", "message"], StartAction(title: "Pick one person", isTimed: false)),
+        (["thanks", "gratitude", "grateful"], StartAction(title: "Find one good thing", isTimed: false)),
+        (["words", "vocabulary", "language"], StartAction(title: "Learn one word", isTimed: false)),
         (["exercise", "workout", "gym", "stretch", "stretching", "yoga", "train", "training"],
          StartAction(title: "Move for two minutes", isTimed: true)),
     ]

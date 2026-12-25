@@ -3,6 +3,10 @@ import Foundation
 struct Account: Equatable, Sendable {
     let id: UUID
     let email: String?
+    /// Made just now, rather than returned to.
+    var isNew = false
+    /// Then Apple has to hear about it when the account is deleted.
+    var usesApple = false
 
     /// Apple can stand in for an address that the user chose to hide; that one
     /// would mean nothing to them.
@@ -25,7 +29,8 @@ protocol AccountService: Sendable {
     func signInWithApple(idToken: String, nonce: String) async throws -> Account
     func signOut() async
     /// Removes the account and everything in it from the server. Cannot be undone.
-    func deleteAccount() async throws
+    /// - Parameter appleCode: a fresh one from Apple, for somebody who signs in with them.
+    func deleteAccount(appleCode: String?) async throws
 }
 
 enum AccountError: Error, Equatable {

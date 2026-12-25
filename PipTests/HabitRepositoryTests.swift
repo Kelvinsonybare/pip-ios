@@ -116,6 +116,7 @@ final class HabitRepositoryTests {
             .habitCreated(habitID: habit.id),
             .habitProgressed(habitID: habit.id, day: monday, value: 1),
             .habitCompleted(habitID: habit.id, day: monday),
+            .badgeEarned(.firstStep),
             .habitProgressed(habitID: habit.id, day: monday, value: 3),
             .habitCompletionUndone(habitID: habit.id, day: monday),
         ]

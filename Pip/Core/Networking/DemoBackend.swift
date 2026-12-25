@@ -5,7 +5,7 @@ import Foundation
 /// JSON it was sent, and enforces the rules of the real tables that matter to
 /// syncing.
 @MainActor
-final class DemoBackend: AccountService, SyncRemote {
+final class DemoBackend: AccountService, SyncRemote, UsageRemote {
     static let code = "123456"
 
     var current: Account?
@@ -16,12 +16,15 @@ final class DemoBackend: AccountService, SyncRemote {
     var whileFetching: (() -> Void)?
     private(set) var requests = 0
     private(set) var rows: [SyncTable: [UUID: Data]] = [:]
+    /// What the triggers in the database gave.
+    private(set) var rewards: [Reward] = []
     private var accounts: [String: UUID] = [:]
 
     func fill(from repository: any HabitRepository) throws {
         for habit in try repository.habits() {
             rows[.habits, default: [:]][habit.id] = try SyncJSON.encoder.encode(HabitRow(habit: habit))
         }
+        rewards = try repository.rewards()
         let today = LocalDay(.now)
         for entry in try repository.entries(from: today.adding(days: -30), through: today) {
             rows[.entries, default: [:]][entry.id] = try SyncJSON.encoder.encode(EntryRow(entry: entry))
@@ -37,7 +40,7 @@ final class DemoBackend: AccountService, SyncRemote {
     func signIn(email: String, code: String) async throws -> Account {
         guard isOnline else { throw AccountError.offline }
         guard code == Self.code else { throw AccountError.badCode }
-        let account = Account(id: accounts[email] ?? UUID(), email: email)
+        let account = Account(id: accounts[email] ?? UUID(), email: email, isNew: accounts[email] == nil)
         accounts[email] = account.id
         current = account
         return account
@@ -49,9 +52,24 @@ final class DemoBackend: AccountService, SyncRemote {
 
     func signOut() async { current = nil }
 
-    func deleteAccount() async throws {
+    func deleteAccount(appleCode: String?) async throws {
         guard isOnline else { throw AccountError.offline }
         rows = [:]
+        rewards = []
+    }
+
+    // MARK: Usage
+
+    private(set) var usage: [UUID: [UsageRecord]] = [:]
+
+    func log(_ records: [UsageRecord], install: UUID, version: String) async throws {
+        guard isOnline else { throw URLError(.notConnectedToInternet) }
+        usage[install, default: []] += records
+    }
+
+    func forget(install: UUID) async throws {
+        guard isOnline else { throw URLError(.notConnectedToInternet) }
+        usage[install] = nil
     }
 
     // MARK: Sync
@@ -76,12 +94,34 @@ final class DemoBackend: AccountService, SyncRemote {
             switch change.kind {
             case .insert:
                 rows[change.table, default: [:]][change.rowID] = change.payload
+                try reward(change)
             case .update:
-                if rows[change.table]?[change.rowID] != nil { rows[change.table]?[change.rowID] = change.payload }
+                // Everybody has a profile from the start.
+                if change.table == .profiles || rows[change.table]?[change.rowID] != nil {
+                    rows[change.table, default: [:]][change.rowID] = change.payload
+                }
             case .delete:
                 delete(change.rowID, from: change.table)
+                if change.table == .entries { rewards.removeAll { $0.id == change.rowID } }
             }
         }
+    }
+
+    /// The same as `private.reward_completion` and `private.reward_start`.
+    private func reward(_ change: PendingChange) throws {
+        let data = try stored()
+        guard let habit = data.habits.map(\.habit).first(where: { $0.id == change.habitID }) else { return }
+        if let start = data.starts.map(\.start).first(where: { $0.id == change.rowID }) {
+            let starts = data.starts.map(\.start).filter { $0.habitID == habit.id }
+            rewards += [RewardRules.starting(start, starts: starts, known: rewards)].compactMap { $0 }
+        }
+        let entries = data.completions.map(\.entry).filter { $0.habitID == habit.id }
+        guard let entry = entries.first(where: { $0.id == change.rowID }) else { return }
+        guard entry.value >= habit.goal.target else { return rewards.removeAll { $0.id == entry.id } }
+        guard let reward = RewardRules.finishing(entry, known: rewards) else { return }
+        rewards.append(reward)
+        let week = entries.count { $0.day.startOfWeek == entry.day.startOfWeek && $0.value >= habit.goal.target }
+        rewards += RewardRules.badges(known: rewards, habit: habit, doneThisWeek: week, on: entry.day)
     }
 
     func delete(_ id: UUID, from table: SyncTable) {
@@ -105,7 +145,8 @@ final class DemoBackend: AccountService, SyncRemote {
         }
         return AccountData(
             habits: try decode(.habits), completions: try decode(.entries), starts: try decode(.starts),
-            firstSteps: try decode(.firstSteps), checkIns: try decode(.checkIns))
+            firstSteps: try decode(.firstSteps), checkIns: try decode(.checkIns), profiles: try decode(.profiles),
+            rewards: rewards.map(RewardRow.init))
     }
 }
 #endif

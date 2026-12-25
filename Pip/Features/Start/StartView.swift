@@ -39,7 +39,7 @@ struct StartView: View {
         _isTimed = State(initialValue: action.isTimed)
     }
 
-    private var theme: HabitTheme { HabitTheme(category: habit.category) }
+    private var theme: HabitTheme { habit.theme }
 
     /// The start that the clock is running for.
     private var timed: HabitStart? {
@@ -51,10 +51,7 @@ struct StartView: View {
             HStack(alignment: .top) {
                 heading
                 if phase == .offer {
-                    RoundButton(symbol: "xmark", label: "Close") {
-                        companion.withdraw()
-                        close()
-                    }
+                    RoundButton(symbol: "xmark", label: "Close", action: close)
                 }
             }
         } gap: {

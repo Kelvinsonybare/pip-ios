@@ -21,9 +21,12 @@ struct AccountData: Decodable, Sendable {
     var starts: [StartRow]
     var firstSteps: [FirstStepRow]
     var checkIns: [CheckInRow]
+    /// One, unless the account was just deleted.
+    var profiles: [ProfileRow]
+    var rewards: [RewardRow]
 
     enum CodingKeys: String, CodingKey {
-        case habits, completions, starts
+        case habits, completions, starts, profiles, rewards
         case firstSteps = "start_actions"
         case checkIns = "checkins"
     }
@@ -33,7 +36,7 @@ struct HabitRow: Codable, Sendable {
     let habit: Habit
 
     enum CodingKeys: String, CodingKey {
-        case id, name, description, category, icon
+        case id, name, description, category, icon, color
         case frequencyType = "frequency_type"
         case frequencyConfig = "frequency_config"
         case reminderTime = "reminder_time"
@@ -67,6 +70,7 @@ struct HabitRow: Codable, Sendable {
             details: try row.decodeIfPresent(String.self, forKey: .description),
             category: try row.decode(String.self, forKey: .category),
             icon: try row.decode(String.self, forKey: .icon),
+            color: try row.decodeIfPresent(String.self, forKey: .color).flatMap(HabitTheme.init),
             goal: goal, frequency: frequency,
             // Postgres adds the seconds.
             reminderTime: try row.decodeIfPresent(String.self, forKey: .reminderTime).map { String($0.prefix(5)) },
@@ -82,6 +86,7 @@ struct HabitRow: Codable, Sendable {
         try row.encode(habit.details, forKey: .description)
         try row.encode(habit.category, forKey: .category)
         try row.encode(habit.icon, forKey: .icon)
+        try row.encode(habit.color?.rawValue, forKey: .color)
         try row.encode(habit.frequency.type, forKey: .frequencyType)
         try row.encode(habit.frequency.config, forKey: .frequencyConfig)
         switch habit.goal {
@@ -90,7 +95,7 @@ struct HabitRow: Codable, Sendable {
             try row.encodeNil(forKey: .targetValue)
             try row.encodeNil(forKey: .unit)
         case .amount(let target, let unit):
-            try row.encode("quantity", forKey: .trackingType)
+            try row.encode(habit.goal.isTime ? "duration" : "quantity", forKey: .trackingType)
             try row.encode(target, forKey: .targetValue)
             try row.encode(unit, forKey: .unit)
         }
@@ -220,5 +225,57 @@ struct CheckInRow: Codable, Sendable {
         var row = encoder.container(keyedBy: CodingKeys.self)
         try row.encode(checkIn.day, forKey: .day)
         try row.encode(checkIn.energy, forKey: .energy)
+    }
+}
+
+struct ProfileRow: Codable, Sendable {
+    let profile: Profile
+
+    enum CodingKeys: String, CodingKey {
+        case name = "display_name"
+        case coat
+    }
+
+    init(profile: Profile) { self.profile = profile }
+
+    init(from decoder: any Decoder) throws {
+        let row = try decoder.container(keyedBy: CodingKeys.self)
+        profile = Profile(
+            name: try row.decode(String.self, forKey: .name),
+            coat: Coat(rawValue: try row.decode(String.self, forKey: .coat)) ?? .blue)
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var row = encoder.container(keyedBy: CodingKeys.self)
+        try row.encode(profile.name, forKey: .name)
+        try row.encode(profile.coat.rawValue, forKey: .coat)
+    }
+}
+
+/// Only ever read.
+struct RewardRow: Decodable, Sendable {
+    /// `nil` for something that a later version of Pip gives.
+    let reward: Reward?
+
+    enum CodingKeys: String, CodingKey {
+        case kind = "event_type"
+        case id = "reference_id"
+        case points, day, badge
+    }
+
+    init(reward: Reward) { self.reward = reward }
+
+    init(from decoder: any Decoder) throws {
+        let row = try decoder.container(keyedBy: CodingKeys.self)
+        let badge = try row.decodeIfPresent(String.self, forKey: .badge)
+        guard let kind = Reward.Kind(name: try row.decode(String.self, forKey: .kind), badge: badge) else {
+            reward = nil
+            return
+        }
+        reward = Reward(
+            // The database has its own ids for badges.
+            id: try kind.badge.map(Reward.id) ?? row.decode(UUID.self, forKey: .id), kind: kind,
+            points: try row.decode(Int.self, forKey: .points),
+            day: try row.decodeIfPresent(LocalDay.self, forKey: .day))
     }
 }

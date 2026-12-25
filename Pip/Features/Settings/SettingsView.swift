@@ -4,6 +4,8 @@ struct SettingsView: View {
     @Bindable var preferences: Preferences
     /// Whether the user turned notifications off for Pip.
     let remindersAreOff: Bool
+    /// Whether there is anybody to share with.
+    let canShareUsage: Bool
     /// `nil` when there are no accounts.
     let account: AccountModel.Phase?
     /// `nil` if it couldn't be read.
@@ -11,6 +13,8 @@ struct SettingsView: View {
     /// Where Pip can stand.
     let gapChanged: (CGRect) -> Void
     let close: () -> Void
+    let openMe: () -> Void
+    let openNotifications: () -> Void
     let openAccount: () -> Void
 
     var body: some View {
@@ -28,13 +32,25 @@ struct SettingsView: View {
                     theme: { _ in .slate }
                 ) { preferences.appearance = $0 }
                 VStack(alignment: .leading, spacing: 0) {
-                    toggle("Animations", "Off keeps Pip and the screens still.", isOn: $preferences.isAnimated)
-                    toggle("Reminders", "For habits that have a time.", isOn: $preferences.isReminding)
-                    if preferences.isReminding && remindersAreOff { NotificationsOffHint() }
+                    Button(action: openMe) { row("You and Pip", "Points, badges and Pip's coat.", symbol: "chevron.right") }
+                        .buttonStyle(.pressable)
+                        .accessibilityIdentifier("me")
+                    Button(action: openNotifications) {
+                        row("Notifications", remindersAreOff ? "Off for Pip on this iPhone." : "What Pip may say, and when.", symbol: "chevron.right")
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityIdentifier("notifications")
                     if let account {
                         Button(action: openAccount) { accountRow(account) }
                             .buttonStyle(.pressable)
                             .accessibilityIdentifier("account")
+                    }
+                    SettingToggle(
+                        title: "Animations", detail: "Off keeps Pip and the screens still.", isOn: $preferences.isAnimated)
+                    if canShareUsage {
+                        SettingToggle(
+                            title: "Help Pip get better", detail: "Counts which features are used. No names, no habits.",
+                            isOn: $preferences.isSharingUsage)
                     }
                     if let export {
                         ShareLink(item: export, preview: SharePreview("Pip.json")) {
@@ -56,13 +72,6 @@ struct SettingsView: View {
         }
     }
 
-    private func toggle(_ title: LocalizedStringKey, _ detail: LocalizedStringKey, isOn: Binding<Bool>) -> some View {
-        Toggle(isOn: isOn) { words(title, detail) }
-            .tint(HabitTheme.water.strong)
-            .padding(.vertical, PipSpacing.small)
-            .frame(minHeight: 60)
-    }
-
     @ViewBuilder private func accountRow(_ phase: AccountModel.Phase) -> some View {
         switch phase {
         case .guest: row("Keep Pip safe", "Save your habits to an account.", symbol: "chevron.right")
@@ -73,7 +82,7 @@ struct SettingsView: View {
 
     private func row(_ title: LocalizedStringKey, _ detail: LocalizedStringKey, symbol: String) -> some View {
         HStack(spacing: PipSpacing.small) {
-            words(title, detail)
+            SettingWords(title: title, detail: detail)
             Image(systemName: symbol)
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(PipColor.inkSoft)
@@ -83,20 +92,6 @@ struct SettingsView: View {
         .padding(.vertical, PipSpacing.small)
         .frame(minHeight: 60)
         .contentShape(.rect)
-    }
-
-    private func words(_ title: LocalizedStringKey, _ detail: LocalizedStringKey) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-                .font(PipTypography.button)
-                .foregroundStyle(PipColor.ink)
-            Text(detail)
-                .font(PipTypography.caption)
-                .foregroundStyle(PipColor.inkSoft)
-        }
-        .multilineTextAlignment(.leading)
-        .wholeText()
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// So that somebody who reports a problem can say which one they have.

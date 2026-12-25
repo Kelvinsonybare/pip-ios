@@ -28,6 +28,11 @@ struct Outbox {
         try append(.checkIns, .insert, checkIn.id, of: checkIn.id, CheckInRow(checkIn: checkIn))
     }
 
+    /// The row is there from the start; the account's owner decides which it is.
+    func add(_ profile: Profile) throws {
+        try append(.profiles, .update, profile.id, of: profile.id, ProfileRow(profile: profile))
+    }
+
     func addDeletion(_ table: SyncTable, _ rowID: UUID, of habitID: UUID) throws {
         try append(table, .delete, rowID, of: habitID, nil as HabitRow?)
     }

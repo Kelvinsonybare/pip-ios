@@ -1,3 +1,4 @@
+import AuthenticationServices
 import SwiftUI
 
 struct AccountView: View {
@@ -11,6 +12,7 @@ struct AccountView: View {
     /// The habits are no longer on this device.
     let left: () -> Void
 
+    @Environment(\.authorizationController) private var authorization
     @State private var isWorking = false
     @State private var question: Question?
     @State private var problem: String?
@@ -41,7 +43,7 @@ struct AccountView: View {
         .alert(title, isPresented: isAsking, presenting: question) { question in
             switch question {
             case .unsaved: Button("Leave without saving", role: .destructive) { attempt { try await accounts.signOut() } }
-            case .delete: Button("Delete everything", role: .destructive) { attempt { try await accounts.deleteAccount() } }
+            case .delete: Button("Delete everything", role: .destructive) { attempt(delete) }
             }
             Button("Cancel", role: .cancel) {}
         } message: { question in
@@ -80,6 +82,24 @@ struct AccountView: View {
             let unsaved = try await accounts.unsavedChanges()
             if unsaved > 0 { question = .unsaved(unsaved) } else { try await accounts.signOut() }
         }
+    }
+
+    /// Apple wants to know, and for that somebody has to sign in once more.
+    private func delete() async throws {
+        var code: String?
+        if case .signedIn(let account) = accounts.phase, account.usesApple {
+            do {
+                let request = ASAuthorizationAppleIDProvider().createRequest()
+                if case .appleID(let credential) = try await authorization.performRequest(request) {
+                    code = credential.authorizationCode.flatMap { String(data: $0, encoding: .utf8) }
+                }
+            } catch let error as ASAuthorizationError where error.code == .canceled {
+                return
+            } catch {
+                // Apple being out of reach must not keep anybody from leaving.
+            }
+        }
+        try await accounts.deleteAccount(appleCode: code)
     }
 
     private func attempt(_ work: @escaping @MainActor () async throws -> Void) {

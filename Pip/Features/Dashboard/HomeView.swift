@@ -30,7 +30,7 @@ struct HomeView: View {
                         .transition(.opacity)
                 }
                 chartHeading
-                WeekChart(week: model.week(of: habit), goal: habit.goal, theme: HabitTheme(category: habit.category), open: open)
+                WeekChart(week: model.week(of: habit), goal: habit.goal, theme: habit.theme, open: open)
                 tilesHeading
                 tiles
             } else {
@@ -45,7 +45,7 @@ struct HomeView: View {
     }
 
     private func greet() {
-        guard let habit = model.focus else { return companion.rest() }
+        guard let habit = model.focus else { return companion.enjoyDayOff() }
         companion.look(at: habit, isDone: model.isDone(habit))
     }
 
@@ -132,7 +132,7 @@ struct HomeView: View {
             Button {
                 if isTicked { model.removeStep(from: habit) } else { model.addStep(to: habit) }
             } label: {
-                let theme = HabitTheme(category: habit.category)
+                let theme = habit.theme
                 Image(systemName: isOnce ? "checkmark" : "plus")
                     .font(.system(size: 22, weight: .semibold))
                     .foregroundStyle(isTicked ? theme.strong : PipColor.onInk)
@@ -149,7 +149,7 @@ struct HomeView: View {
 
     /// The smallest way into the habit.
     private func startSmall(_ habit: Habit) -> some View {
-        let theme = HabitTheme(category: habit.category)
+        let theme = habit.theme
         let step = model.firstStep(of: habit).title
         return Button(action: start) {
             HStack(spacing: PipSpacing.small) {
@@ -263,7 +263,7 @@ struct HomeView: View {
     private func tile(_ habit: Habit) -> some View {
         Button { model.select(habit.id) } label: {
             HabitTile(
-                name: habit.name, goal: habit.goal, theme: HabitTheme(category: habit.category),
+                name: habit.name, goal: habit.goal, theme: habit.theme,
                 progress: model.progress(habit))
         }
         .buttonStyle(.pressable)

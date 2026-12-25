@@ -7,6 +7,8 @@ struct Habit: Identifiable, Equatable, Sendable {
     var details: String?
     var category: String
     var icon: String
+    /// `nil` for the colour of its category.
+    var color: HabitTheme?
     var goal: HabitGoal
     var frequency: HabitFrequency
     /// `HH:mm`, in whatever time zone the user is in.
@@ -18,7 +20,7 @@ struct Habit: Identifiable, Equatable, Sendable {
 
     init(
         id: UUID = UUID(), name: String, details: String? = nil, category: String, icon: String,
-        goal: HabitGoal = .once, frequency: HabitFrequency = .daily, reminderTime: String? = nil, startDate: LocalDay,
+        color: HabitTheme? = nil, goal: HabitGoal = .once, frequency: HabitFrequency = .daily, reminderTime: String? = nil, startDate: LocalDay,
         isActive: Bool = true, createdAt: Date = .now
     ) {
         self.id = id
@@ -26,6 +28,7 @@ struct Habit: Identifiable, Equatable, Sendable {
         self.details = details
         self.category = category
         self.icon = icon
+        self.color = color
         self.goal = goal
         self.frequency = frequency
         self.reminderTime = reminderTime
@@ -34,8 +37,16 @@ struct Habit: Identifiable, Equatable, Sendable {
         self.createdAt = createdAt
     }
 
+    var theme: HabitTheme { color ?? HabitTheme(category: category) }
+
     func isScheduled(on day: LocalDay) -> Bool {
         isActive && day >= startDate && frequency.includes(day)
+    }
+
+    /// Whether a number of times a week was reached. Other habits have their days.
+    /// - Parameter count: on how many days of the week it was finished.
+    func isDoneForWeek(_ count: Int) -> Bool {
+        if case .weeklyTarget(let times) = frequency { count >= times } else { false }
     }
 
     /// Mirrors the database's checks, so that a habit accepted offline is not
@@ -71,6 +82,9 @@ enum HabitGoal: Hashable, Sendable {
         let steps = [1, 5, 10, 25, 50, 100, 250, 500, 1_000, 2_500, 5_000]
         return steps.first { $0 * 8 >= target } ?? 10_000
     }
+
+    /// Whether a clock can count it.
+    var isTime: Bool { if case .amount(_, unit: "Minutes") = self { true } else { false } }
 
     /// Mirrors the database's checks.
     var isValid: Bool {

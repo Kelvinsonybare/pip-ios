@@ -21,6 +21,7 @@ extension HabitRecord: MappedRecord {
         details = habit.details
         category = habit.category
         icon = habit.icon
+        color = habit.color?.rawValue
         if case .amount(let target, let unit) = habit.goal {
             self.target = target
             self.unit = unit
@@ -88,6 +89,54 @@ extension CheckInRecord: MappedRecord {
     }
 }
 
+extension ProfileRecord: MappedRecord {
+    func write(_ profile: Profile) {
+        name = profile.name
+        coat = profile.coat.rawValue
+    }
+
+    func read() throws -> Profile { Profile(name: name, coat: Coat(rawValue: coat) ?? .blue) }
+}
+
+extension RewardRecord: MappedRecord {
+    func write(_ reward: Reward) {
+        if id != reward.id { id = reward.id }
+        kind = reward.kind.name
+        badge = reward.kind.badge?.rawValue
+        points = reward.points
+        day = reward.day?.description
+    }
+
+    func read() throws -> Reward {
+        guard let kind = Reward.Kind(name: kind, badge: badge) else { throw CorruptRecord(id: id) }
+        return Reward(id: id, kind: kind, points: points, day: day.flatMap { LocalDay($0) })
+    }
+}
+
+/// The way `reward_events` names them.
+extension Reward.Kind {
+    var name: String {
+        switch self {
+        case .completion: "habit_completed"
+        case .start: "habit_started"
+        case .badge: "achievement"
+        }
+    }
+
+    var badge: Badge? { if case .badge(let badge) = self { badge } else { nil } }
+
+    init?(name: String, badge: String?) {
+        switch name {
+        case "habit_completed": self = .completion
+        case "habit_started": self = .start
+        case "achievement":
+            guard let badge = badge.flatMap(Badge.init) else { return nil }
+            self = .badge(badge)
+        default: return nil
+        }
+    }
+}
+
 extension Habit {
     init(record: HabitRecord) throws {
         let config = HabitFrequency.Config(
@@ -102,7 +151,7 @@ extension Habit {
         }
         self.init(
             id: record.id, name: record.name, details: record.details, category: record.category,
-            icon: record.icon, goal: goal, frequency: frequency, reminderTime: record.reminderTime,
+            icon: record.icon, color: record.color.flatMap(HabitTheme.init), goal: goal, frequency: frequency, reminderTime: record.reminderTime,
             startDate: startDate, isActive: record.isActive, createdAt: record.createdAt)
     }
 }

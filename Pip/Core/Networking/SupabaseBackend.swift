@@ -37,10 +37,14 @@ extension SupabaseBackend: AccountService {
         try? await client.auth.signOut(scope: .local)
     }
 
-    func deleteAccount() async throws {
+    func deleteAccount(appleCode: String?) async throws {
         try await translatingErrors {
             // Fails if the session is no longer good, instead of asking as nobody.
             _ = try await client.auth.session
+            if let appleCode {
+                // Trouble there must not keep anybody from leaving.
+                try? await client.functions.invoke("revoke-apple", options: .init(body: ["code": appleCode]))
+            }
             try await client.rpc("delete_account").execute()
         }
     }
@@ -64,7 +68,29 @@ extension SupabaseBackend: AccountService {
 }
 
 private extension Account {
-    init(_ user: User) { self.init(id: user.id, email: user.email) }
+    init(_ user: User) {
+        self.init(
+            id: user.id, email: user.email, isNew: Date.now.timeIntervalSince(user.createdAt) < 600,
+            usesApple: user.appMetadata["provider"]?.stringValue == "apple")
+    }
+}
+
+// MARK: Usage
+
+extension SupabaseBackend: UsageRemote {
+    private struct Batch: Encodable {
+        let install: UUID
+        let version: String
+        let events: [UsageRecord]
+    }
+
+    func log(_ records: [UsageRecord], install: UUID, version: String) async throws {
+        try await client.rpc("log_usage", params: Batch(install: install, version: version, events: records)).execute()
+    }
+
+    func forget(install: UUID) async throws {
+        try await client.rpc("forget_usage", params: ["install": install]).execute()
+    }
 }
 
 // MARK: Sync
@@ -89,7 +115,8 @@ extension SupabaseBackend: SyncRemote {
                 let rows = try changes.map(row)
                 try await table.upsert(rows, onConflict: first.table.identity, returning: .minimal).execute()
             case .update:
-                try await table.update(row(first), returning: .minimal).eq("id", value: first.rowID).execute()
+                let id = try await first.table == .profiles ? userID() : first.rowID
+                try await table.update(row(first), returning: .minimal).eq("id", value: id).execute()
             case .delete:
                 try await table.delete(returning: .minimal).eq("id", value: first.rowID).execute()
             }

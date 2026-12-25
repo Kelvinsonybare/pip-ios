@@ -25,6 +25,12 @@ final class DayModel {
     private(set) var changes = 0
     var saveFailed = false
 
+    private(set) var profile = Profile()
+    private(set) var points = 0
+    private(set) var badges: Set<Badge> = []
+    /// The habit that a clock is running for, if any.
+    private(set) var clock: MinuteClock?
+
     private var values: [UUID: [LocalDay: Int]] = [:]
     /// Today's habits, the ones that go best first.
     private var easiest: [UUID] = []
@@ -64,11 +70,19 @@ final class DayModel {
         values[habit.id]?[day ?? today] ?? 0
     }
 
+    /// Whether everything for today is done.
+    var isDayDone: Bool { !kept.isEmpty && doneCount == kept.count }
+
     func isDone(_ habit: Habit) -> Bool { value(habit) >= habit.goal.target }
 
     /// 0 to 1, however far past the goal the user goes.
     func progress(_ habit: Habit) -> Double {
         min(Double(value(habit)) / Double(habit.goal.target), 1)
+    }
+
+    /// Categories that somebody made up themselves.
+    var ownCategories: [String] {
+        Set(all.map(\.category)).subtracting(HabitCategory.all).sorted()
     }
 
     /// A small way to begin.
@@ -88,17 +102,30 @@ final class DayModel {
     func load() {
         attempt {
             all = try repository.habits()
-            habits = all.filter { $0.isScheduled(on: today) }
             firstSteps = Dictionary(uniqueKeysWithValues: try repository.firstSteps().map { ($0.habitID, $0.title) })
             values = [:]
             for entry in try repository.entries(from: today.adding(days: -Self.memory), through: today) {
                 values[entry.habitID, default: [:]][entry.day] = entry.value
             }
+            habits = all.filter { $0.isScheduled(on: today) && !$0.isDoneForWeek(doneEarlierThisWeek($0)) }
+            profile = try repository.profile()
+            try loadRewards()
             energy = try repository.checkIn(on: today)?.energy
             easiest = habitsByEase()
         }
         chooseFocus()
         changes += 1
+    }
+
+    private func loadRewards() throws {
+        let rewards = try repository.rewards()
+        points = rewards.reduce(0) { $0 + $1.points }
+        badges = Set(rewards.compactMap(\.kind.badge))
+    }
+
+    /// Not counting today, so that a habit doesn't disappear when it is ticked off.
+    private func doneEarlierThisWeek(_ habit: Habit) -> Int {
+        (0..<7).map(today.startOfWeek.adding(days:)).count { $0 < today && value(habit, on: $0) >= habit.goal.target }
     }
 
     /// How many days back matter for today.
@@ -153,18 +180,24 @@ final class DayModel {
 
     /// Call when the app comes back; the day may have changed meanwhile.
     func refresh(today: LocalDay = LocalDay(.now)) {
+        // The time ran on while the app was away.
+        tick()
         guard today != self.today else { return }
+        clock = nil
         self.today = today
         isShowingAll = false
         load()
     }
 
-    func add(_ suggestions: [HabitSuggestion]) {
+    func add(
+        _ suggestions: [HabitSuggestion], frequency: HabitFrequency = .daily, reminder: TimeOfDay? = nil
+    ) {
         attempt {
             for (index, suggestion) in suggestions.enumerated() {
                 // A millisecond apart, to keep the order they were chosen in.
                 let created = Date.now.addingTimeInterval(Double(index) / 1000)
-                try repository.create(suggestion.habit(startingOn: today, createdAt: created))
+                try repository.create(suggestion.habit(
+                    startingOn: today, createdAt: created, frequency: frequency, reminder: reminder))
             }
         }
         load()
@@ -198,6 +231,11 @@ final class DayModel {
         guard habits.contains(where: { $0.id == id }) else { return }
         focusID = id
         if !kept.contains(where: { $0.id == id }) { isShowingAll = true }
+    }
+
+    func save(_ profile: Profile) {
+        attempt { try repository.save(profile) }
+        load()
     }
 
     // MARK: Checking in
@@ -236,12 +274,34 @@ final class DayModel {
     func addStep(to habit: Habit) { change(habit, by: habit.goal.step) }
     func removeStep(from habit: Habit) { change(habit, by: -habit.goal.step) }
 
+    // MARK: Keeping time
+
+    func startClock(for habit: Habit, at now: Date = .now) {
+        clock = MinuteClock(habitID: habit.id, since: now, limit: max(habit.goal.target - value(habit), 0))
+    }
+
+    func stopClock() {
+        tick()
+        clock = nil
+    }
+
+    /// Adds the minutes that have passed. Stops at the goal, or after a few hours,
+    /// in case it was forgotten.
+    func tick(at now: Date = .now) {
+        guard var running = clock else { return }
+        guard let habit = habits.first(where: { $0.id == running.habitID }) else { return clock = nil }
+        let minutes = running.take(until: now)
+        clock = running.isOver ? nil : running
+        if minutes > 0 { change(habit, by: minutes) }
+    }
+
     private func change(_ habit: Habit, by amount: Int) {
         var new = max(value(habit) + amount, 0)
         if case .once = habit.goal { new = min(new, 1) }
         attempt {
             try repository.log(habitID: habit.id, on: today, value: new)
             values[habit.id, default: [:]][today] = new
+            try loadRewards()
         }
     }
 

@@ -7,6 +7,7 @@ import SwiftUI
 struct PipView: View {
     let mood: PipMood
     let width: CGFloat
+    var coat = Coat.blue
 
     @Environment(\.reduceMotion) private var reduceMotion
 
@@ -26,8 +27,8 @@ struct PipView: View {
             arm(raised: pose.leftArm, wave: pose.leftWave * sin(time * pose.pace))
             arm(raised: pose.rightArm, wave: pose.rightWave * sin(time * pose.pace + 0.6))
                 .scaleEffect(x: -1)
-            Image(.pipBody).resizable()
-            PipFace(pose: pose, blink: blink(time), glance: glance(time), unit: unit)
+            Image(.pipBody).resizable().modifier(CoatColour(coat: coat))
+            PipFace(pose: pose, coat: coat, blink: blink(time), glance: glance(time), unit: unit)
         }
         // Breathing, from the feet up.
         .scaleEffect(x: 1 - 0.006 * sin(time * 2), y: 1 + 0.010 * sin(time * 2), anchor: .bottom)
@@ -40,6 +41,7 @@ struct PipView: View {
     /// driven by the clock, and neither interrupts the other.
     private func arm(raised: Double, wave: Double) -> some View {
         Image(.pipArm).resizable()
+            .modifier(CoatColour(coat: coat))
             .rotationEffect(.degrees(wave), anchor: PipArt.shoulder)
             .rotationEffect(.degrees(-14 - 94 * (1 - raised)), anchor: PipArt.shoulder)
     }
@@ -92,13 +94,25 @@ struct PipPose {
     /// How far the cheeks push up into the eyes.
     var cheeks = 0.0
     var brows = 0.0
+    /// How far the eyes are closed, besides blinking.
+    var lids = 0.0
     var gaze = CGSize.zero
 
     init(_ mood: PipMood) {
         switch mood {
-        case .waving: break
-        case .calm:
+        case .greeting: break
+        case .idle:
             (rightArm, rightWave, mouth) = (0, 2, 0.25)
+        case .resting:
+            (rightArm, leftWave, rightWave, mouth, tilt, lids) = (0, 1, 1, 0.12, 3, 1)
+        case .thinking:
+            // Looks up at the answer, one hand on its way to the chin.
+            (rightArm, rightWave, pace, mouth, tilt, brows) = (0.25, 4, 3, 0.1, 5, 0.9)
+            gaze = CGSize(width: -0.8, height: -0.9)
+        case .encouraging:
+            // Both hands out: come on, together.
+            (leftArm, rightArm, leftWave, rightWave, pace, mouth) = (0.35, 0.65, 7, 9, 4, 0.7)
+            (tilt, cheeks, brows) = (-4, 0.2, 0.7)
         case .curious:
             // Lower than resting, because leaning over lifts this arm above the panel.
             (rightArm, rightWave, mouth, tilt, brows) = (-0.2, 2, 0.35, -5, 0.6)
@@ -120,9 +134,12 @@ struct PipPose {
 
 private struct PipFace: View {
     let pose: PipPose
+    let coat: Coat
     let blink: Double
     let glance: Double
     let unit: CGFloat
+
+    private var closed: Double { max(blink, pose.lids) }
 
     private let ink = Color(red: 0.07, green: 0.08, blue: 0.20)
     private let brow = Color(red: 0.13, green: 0.18, blue: 0.52)
@@ -166,8 +183,9 @@ private struct PipFace: View {
         let frame = PipArt.lids
         return Image(.pipLids).resizable()
             .frame(width: frame.width * unit, height: frame.height * unit)
+            .modifier(CoatColour(coat: coat))
             .mask {
-                LidShape(blink: blink, cheeks: pose.cheeks)
+                LidShape(blink: closed, cheeks: pose.cheeks)
                     .blur(radius: 0.02 * unit)
             }
             .position(at(frame.midX, frame.midY))
@@ -178,12 +196,13 @@ private struct PipFace: View {
             .stroke(ink, style: StrokeStyle(lineWidth: 0.035 * unit, lineCap: .round))
             .frame(width: 0.34 * unit, height: 0.10 * unit)
             .position(at(side * PipArt.eyeX, PipArt.eyes - 0.08))
-            .opacity(blink > 0.85 ? 1 : 0)
+            .opacity(closed > 0.85 ? 1 : 0)
     }
 
     private func eyebrow(_ side: Double) -> some View {
         Capsule()
             .fill(brow)
+            .modifier(CoatColour(coat: coat))
             .frame(width: 0.24 * unit, height: 0.075 * unit)
             .rotationEffect(.degrees(side * (9 - 5 * pose.brows)))
             .position(at(side * 0.42, 0.62))
@@ -246,11 +265,11 @@ private struct Arc: Shape {
 
 /// The parts of both eyes that are covered, within `PipArt.lids`.
 private struct LidShape: Shape {
-    let blink: Double
+    var blink: Double
     var cheeks: Double
-    var animatableData: Double {
-        get { cheeks }
-        set { cheeks = newValue }
+    var animatableData: AnimatablePair<Double, Double> {
+        get { AnimatablePair(blink, cheeks) }
+        set { (blink, cheeks) = (newValue.first, newValue.second) }
     }
 
     func path(in rect: CGRect) -> Path {
@@ -285,9 +304,49 @@ private struct LidShape: Shape {
     }
 }
 
+/// The same fur in another colour. Leaves white, black and grey as they are.
+private struct CoatColour: ViewModifier {
+    let coat: Coat
+
+    func body(content: Content) -> some View {
+        if coat == .blue {
+            content
+        } else {
+            content.hueRotation(.degrees(coat.turn)).saturation(coat.saturation).brightness(coat.brightness)
+        }
+    }
+}
+
+private extension Coat {
+    /// How far around the colour wheel from blue.
+    var turn: Double {
+        switch self {
+        case .blue: 0
+        case .violet: 45
+        case .mint: -90
+        case .peach: 150
+        }
+    }
+    var saturation: Double {
+        switch self {
+        case .blue: 1
+        case .violet: 0.8
+        case .mint: 0.7
+        case .peach: 1.1
+        }
+    }
+    var brightness: Double {
+        switch self {
+        case .blue: 0
+        case .violet: 0.02
+        case .mint, .peach: 0.06
+        }
+    }
+}
+
 #Preview {
-    VStack {
-        PipView(mood: .waving, width: 260)
-        PipView(mood: .celebrating, width: 260)
+    ScrollView {
+        ForEach(PipMood.allCases, id: \.self) { PipView(mood: $0, width: 200) }
+        ForEach(Coat.allCases, id: \.self) { PipView(mood: .greeting, width: 200, coat: $0) }
     }
 }

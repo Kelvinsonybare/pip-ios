@@ -11,12 +11,16 @@ struct PreferencesTests {
         defer { defaults.removePersistentDomain(forName: name) }
         let new = Preferences(defaults: defaults)
         #expect(new.appearance == .automatic && new.isAnimated && new.isReminding)
+        #expect(new.isCelebrating && new.isInviting && !new.isSummingUp && !new.isSharingUsage)
         new.appearance = .dark
         new.isAnimated = false
         new.isReminding = false
+        new.isSummingUp = true
+        new.isSharingUsage = true
 
         let later = Preferences(defaults: defaults)
         #expect(later.appearance == .dark && !later.isAnimated && !later.isReminding)
+        #expect(later.isSummingUp && later.isSharingUsage)
     }
 }
 
@@ -36,6 +40,7 @@ struct HabitExportTests {
         let start = try repository.start(habitID: habit.id, kind: .twoMinute)
         try repository.finishStart(id: start.id, durationSeconds: 120, completedStartAction: true)
         try repository.save(CheckIn(day: monday, energy: .slow))
+        try repository.save(Profile(name: "Ada"))
 
         let export = try HabitExport(repository, today: monday.adding(days: 9))
         let decoder = JSONDecoder()
@@ -43,7 +48,9 @@ struct HabitExportTests {
         let read = try decoder.decode(HabitExport.self, from: export.json())
         #expect(read.exported == monday.adding(days: 9))
         #expect(read.checkIns == [.init(day: monday, answer: .slow)])
+        #expect(read.name == "Ada" && read.points == 35 && read.badges == [.firstStep])
         let item = try #require(read.habits.first)
+        #expect(item.icon == "📖")
         #expect(read.habits.count == 1)
         #expect(item.name == "Read" && item.notes == "In bed" && item.category == "Learning")
         #expect(item.goal == 10 && item.unit == "Pages" && item.reminder == "20:30")

@@ -17,6 +17,8 @@ final class AccountModel {
 
     let syncer: Syncer
 
+    /// Somebody made an account here, just now.
+    @ObservationIgnored var madeAccount: (() -> Void)?
     @ObservationIgnored private let service: any AccountService
     @ObservationIgnored private let store: SyncStore
 
@@ -70,6 +72,7 @@ final class AccountModel {
             await service.signOut()
             throw AccountError.otherAccount
         }
+        if account.isNew { madeAccount?() }
     }
 
     // MARK: Leaving
@@ -88,10 +91,10 @@ final class AccountModel {
     }
 
     /// Removes the account and its habits everywhere.
-    func deleteAccount() async throws {
+    func deleteAccount(appleCode: String? = nil) async throws {
         syncer.stop()
         do {
-            try await service.deleteAccount()
+            try await service.deleteAccount(appleCode: appleCode)
         } catch {
             syncer.start()
             throw error

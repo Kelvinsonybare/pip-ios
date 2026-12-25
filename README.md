@@ -3,7 +3,8 @@
 A companion-led habit app for iOS that makes it easier to start, continue and start again.
 
 **Status:** the main screens (welcome, choosing habits, today, filling one up), starting small, checking in,
-coming back after a while, progress, making and changing habits, reminders, settings, accounts and syncing.
+coming back after a while, progress, making and changing habits, points, badges and Pip's coats, notifications, settings,
+accounts and syncing.
 Next: [getting it to testers](docs/testflight.md).
 
 ## Run it
@@ -29,8 +30,20 @@ code is 123456.
 4. For Sign in with Apple, choose your team in Xcode (it needs a paid Apple Developer account), then enable Apple
    under Authentication → Sign In / Providers with `com.kelvinsonybare.pip` as the client ID.
 
-Before the App Store: Apple also wants its sign-in tokens revoked when an account is deleted. That needs a
-private key on a server, and is not built yet.
+5. Before the App Store, Apple also wants its sign-in tokens revoked when an account is deleted. Make a key for Sign in
+   with Apple in your developer account, and give it to the function that does this. The key never goes in the app or
+   in this repository:
+
+   ```bash
+   supabase secrets set APPLE_TEAM_ID=… APPLE_KEY_ID=… APPLE_CLIENT_ID=com.kelvinsonybare.pip APPLE_PRIVATE_KEY="$(cat AuthKey_….p8)"
+   ```
+
+   ```bash
+   supabase functions deploy revoke-apple
+   ```
+
+What people chose to share about their use is in the view `private.usage_by_day`, which only the dashboard can read.
+[Backups](docs/backups.md) are worth setting up before real people have accounts.
 
 ## Tests
 
@@ -40,6 +53,7 @@ CI runs all of them on every push, and builds the release that would go to TestF
   connection that comes and goes, and checks that they end up the same.
 - `PipUITests`: walks through the app, waits for a reminder from iOS and taps it, runs Apple's accessibility audit on
   each screen, and checks that nothing moves with animations off.
+- `supabase/functions`: `node --test` for the function that talks to Apple, with a stand-in for Apple.
 - `supabase/tests`: the schema, and that nobody can read or change what belongs to somebody else.
 
 ## Database
@@ -92,12 +106,17 @@ View → HabitRepository → SwiftData: the change + a queued operation, in one 
 - **One owner.** Habits made before signing in join the account. After that they belong to it: signing out clears
   the device, and nobody else can sign in over them.
 - **Events are published only after a successful save**, so Pip never celebrates something that was lost.
-- **Reminders are planned ahead on the phone**, up to 60 at a time, and planned again whenever a habit changes or the
+- **Notifications are planned ahead on the phone**, up to 60 reminders and three others at a time, and planned again whenever a habit changes or the
   app opens. That way they leave out what is already done and work without a connection. They end by themselves if
   the app isn't opened for a long time.
 - **Starting and completing are separate** in the app, on the device and in the database. `StartAction` suggests a
   first step that is smaller than the habit; one that somebody writes themselves is stored in `habit_start_actions`.
   When the two minutes are over the habit is still open, until they say it is done.
+- **Points and badges** are worked out twice by the same rules: by the app (`RewardRules`), so that they show at once and
+  offline, and by triggers in the database, whose result counts. Undoing takes points back; a badge stays. Points unlock
+  Pip's coats and are never spent.
+- **Pip has one mood at a time.** A milestone goes before a finished habit, that before a start, and that before a
+  greeting. Between reactions each screen has its own posture (`RootView.settle`).
 - **A lighter day** keeps the habits that go best in view, and puts the rest one tap away. It never changes a goal.
 - **Coming back** means that two or more planned days went by without a visit or anything done. Pip then suggests one
   small thing. Nowhere does the app count what was missed; `History` only knows what was done.
@@ -110,10 +129,10 @@ View → HabitRepository → SwiftData: the change + a queued operation, in one 
 | `Pip/App` | Entry point and dependency setup |
 | `Pip/Features` | Screens |
 | `Pip/Companion` | Pip: reactions, lines and drawing |
-| `Pip/Core` | Design tokens, Supabase, local storage, reminders, event bus |
+| `Pip/Core` | Design tokens, Supabase, local storage, reminders, shared usage, event bus |
 | `Pip/Data` | Models, repositories and syncing |
 | `PipTests`, `PipUITests` | App tests. The UI tests also take the screenshots CI attaches to each run |
-| `docs` | Getting a version to testers |
-| `supabase` | Migrations, email template, and database and API tests |
+| `docs` | Getting a version to testers, and backups |
+| `supabase` | Migrations, email template, a function, and database and API tests |
 
 New files under `Pip/` and `PipTests/` join the project automatically.
