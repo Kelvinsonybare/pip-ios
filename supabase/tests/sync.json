@@ -12,6 +12,7 @@
         "tracking_type": "quantity",
         "target_value": 10,
         "unit": "Pages",
+        "color": "violet",
         "reminder_time": "08:30",
         "start_date": "2026-01-05",
         "is_active": true,
@@ -28,6 +29,7 @@
         "tracking_type": "simple",
         "target_value": null,
         "unit": null,
+        "color": null,
         "reminder_time": null,
         "start_date": "2026-01-05",
         "is_active": false,
@@ -41,6 +43,13 @@
         "scheduled_date": "2026-01-05",
         "value": 4,
         "completed_at": "2026-01-05T20:15:00.000Z"
+      },
+      {
+        "id": "A73543A2-2B7B-5E16-B6D6-53DC54602B8D",
+        "habit_id": "A2000000-0000-4000-8000-000000000000",
+        "scheduled_date": "2026-01-06",
+        "value": 1,
+        "completed_at": "2026-01-06T07:00:00.000Z"
       }
     ],
     "starts": [
@@ -66,6 +75,12 @@
         "checkin_date": "2026-01-05",
         "energy_selection": "low_motivation"
       }
+    ],
+    "profiles": [
+      {
+        "display_name": "Ada",
+        "coat": "mint"
+      }
     ]
   },
   "received": {
@@ -81,6 +96,7 @@
         "tracking_type": "quantity",
         "target_value": 10,
         "unit": "Pages",
+        "color": "violet",
         "reminder_time": "08:30:00",
         "start_date": "2026-01-05",
         "is_active": true,
@@ -97,6 +113,7 @@
         "tracking_type": "simple",
         "target_value": null,
         "unit": null,
+        "color": null,
         "reminder_time": null,
         "start_date": "2026-01-05",
         "is_active": false,
@@ -110,6 +127,13 @@
         "scheduled_date": "2026-01-05",
         "value": 4,
         "completed_at": "2026-01-05T20:15:00+00:00"
+      },
+      {
+        "id": "a73543a2-2b7b-5e16-b6d6-53dc54602b8d",
+        "habit_id": "a2000000-0000-4000-8000-000000000000",
+        "scheduled_date": "2026-01-06",
+        "value": 1,
+        "completed_at": "2026-01-06T07:00:00+00:00"
       }
     ],
     "starts": [
@@ -135,6 +159,17 @@
         "checkin_date": "2026-01-05",
         "energy_selection": "low_motivation"
       }
+    ],
+    "profiles": [
+      {
+        "display_name": "Ada",
+        "coat": "mint"
+      }
+    ],
+    "rewards": [
+      {"event_type": "habit_started", "reference_id": "b1000000-0000-4000-8000-000000000000", "points": 5, "day": null, "badge": null},
+      {"event_type": "habit_completed", "reference_id": "a73543a2-2b7b-5e16-b6d6-53dc54602b8d", "points": 10, "day": "2026-01-06", "badge": null},
+      {"event_type": "achievement", "reference_id": "f0000000-0000-4000-8000-000000000001", "points": 20, "day": "2026-01-06", "badge": "first_step"}
     ]
   }
 }

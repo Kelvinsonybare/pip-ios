@@ -4,6 +4,7 @@ Needs `supabase start`. The rows come from sync.json, which the app's own tests
 also check: what the app writes, and what it can read, is what is tested here.
 """
 
+import base64
 import json
 import os
 import pathlib
@@ -15,7 +16,7 @@ import urllib.request
 
 FIXTURE = json.loads((pathlib.Path(__file__).parent / "sync.json").read_text())
 TABLES = {"habits": "habits", "completions": "habit_completions", "starts": "habit_starts",
-          "start_actions": "habit_start_actions", "checkins": "daily_checkins"}
+          "start_actions": "habit_start_actions", "checkins": "daily_checkins", "profiles": "profiles"}
 
 
 def local_stack():
@@ -65,6 +66,9 @@ def sign_in(email):
 
 
 def save(token, table, rows):
+    if table == "profiles":
+        me = json.loads(base64.urlsafe_b64decode(token.split(".")[1] + "=="))["sub"]
+        return call("PATCH", f"{API}/rest/v1/profiles?id=eq.{me}", rows[0], token, "return=minimal")
     columns = ",".join(f'"{key}"' for key in sorted(rows[0]))
     identity = "user_id,checkin_date" if table == "checkins" else "id"
     url = f"{API}/rest/v1/{TABLES[table]}?on_conflict={identity}&columns={columns}"
@@ -77,8 +81,8 @@ def fetch(token):
 
 def known(data):
     """Only the columns that the app reads."""
-    return {name: sorted(({key: row[key] for key in FIXTURE["sent"][name][0]} for row in rows),
-                         key=lambda row: row.get("id", "")) for name, rows in data.items()}
+    return {name: sorted(({key: row[key] for key in rows_known[0]} for row in data[name]), key=str)
+            for name, rows_known in FIXTURE["received"].items()}
 
 
 def main():
@@ -86,13 +90,16 @@ def main():
     first, refresh = sign_in(f"first-{stamp}@example.com")
     for attempt in ("once", "twice"):
         for table, rows in FIXTURE["sent"].items():
-            expect(save(first, table, rows)[0] in (200, 201), True, f"{table} can be sent {attempt}")
+            expect(save(first, table, rows)[0] in (200, 201, 204), True, f"{table} can be sent {attempt}")
     status, data = fetch(first)
-    expect((status, known(data)), (200, FIXTURE["received"]), "everything comes back")
+    wanted = {name: sorted(rows, key=str) for name, rows in FIXTURE["received"].items()}
+    expect((status, known(data)), (200, wanted), "everything comes back, with what it earned")
 
     second, _ = sign_in(f"second-{stamp}@example.com")
-    empty = {"habits": [], "completions": [], "starts": [], "start_actions": [], "checkins": []}
-    expect(fetch(second), (200, empty), "somebody else gets none of it")
+    empty = {"habits": [], "completions": [], "starts": [], "start_actions": [], "checkins": [], "rewards": []}
+    status, data = fetch(second)
+    expect([profile["display_name"] for profile in data.pop("profiles")], [""], "somebody else has a profile of their own")
+    expect((status, data), (200, empty), "and gets none of the rest")
     status, error = save(second, "habits", FIXTURE["sent"]["habits"])
     expect((status, error["code"]), (403, "42501"), "and cannot take over the rows")
     status, error = save(second, "completions", [
@@ -103,9 +110,13 @@ def main():
     expect(call("POST", f"{API}/rest/v1/rpc/delete_account", {}, KEY)[0] in (401, 403), True,
            "a stranger cannot delete an account")
     expect(call("POST", f"{API}/rest/v1/rpc/delete_account", {}, first)[0], 204, "an account can be deleted")
-    expect(fetch(first), (200, empty), "with everything in it")
+    expect(fetch(first), (200, {**empty, "profiles": []}), "with everything in it")
     status, _ = call("POST", f"{API}/auth/v1/token?grant_type=refresh_token", {"refresh_token": refresh})
     expect(status, 400, "and its session cannot be renewed")
+    usage = {"install": "11111111-0000-4000-8000-000000000000", "version": "1.0",
+             "events": [{"name": "habit_completed", "day": time.strftime("%Y-%m-%d")}]}
+    expect(call("POST", f"{API}/rest/v1/rpc/log_usage", usage)[0], 204, "usage can be shared without an account")
+    expect(call("POST", f"{API}/rest/v1/rpc/forget_usage", {"install": usage["install"]})[0], 204, "and forgotten")
     expect(call("GET", f"{API}/auth/v1/user", None, second)[0], 200, "the other account is still there")
 
 

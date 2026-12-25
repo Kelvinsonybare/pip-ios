@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(63);
+select plan(83);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('aaaaaaaa-0000-0000-0000-000000000000', 'a@example.com', '{"full_name": "Ada"}'),
@@ -116,10 +116,49 @@ execute send_completion(1);
 select lives_ok('execute send_completion(3)', 'the same row can be sent twice');
 select results_eq($$
   select key, jsonb_array_length(value) from jsonb_each(my_habit_data()) order by key
-$$, $$values ('checkins', 1), ('completions', 2), ('habits', 4), ('start_actions', 1), ('starts', 1)$$, 'everything arrives in one answer');
+$$, $$values ('checkins', 1), ('completions', 2), ('habits', 4), ('profiles', 1), ('rewards', 4), ('start_actions', 1), ('starts', 1)$$, 'everything arrives in one answer');
 select is(
   (select c ->> 'value' from jsonb_array_elements(my_habit_data() -> 'completions') as c
    where c ->> 'scheduled_date' = '2026-01-04'), '3', 'with the latest value');
+
+-- Rewards: two completions, a first step and the first badge, all from above
+select results_eq('select points_balance, total_points_earned from user_rewards', 'values (45, 45)',
+  'points add up by themselves');
+execute send_completion(3);
+select is((select points_balance from user_rewards), 45, 'sending something twice earns nothing');
+delete from habit_completions where scheduled_date = '2026-01-04';
+select is((select points_balance from user_rewards), 35, 'undoing takes the points back');
+insert into habit_starts (habit_id, start_type, completed_start_action)
+  values ('a1000000-0000-0000-0000-000000000000', 'two_minute', true);
+select is((select points_balance from user_rewards), 35, 'starting over and over earns nothing more');
+insert into habit_completions (habit_id, scheduled_date, value) select id, '2026-01-05', 5 from habits where unit is not null;
+select is((select points_balance from user_rewards), 35, 'five of six glasses is not all of them');
+update habit_completions set value = 6 where value = 5;
+select is((select points_balance from user_rewards), 45, 'but six are');
+delete from habit_completions where value = 6;
+insert into habit_completions (habit_id, scheduled_date)
+  select 'a1000000-0000-0000-0000-000000000000', '2026-01-05'::date + n from generate_series(0, 4) as n;
+select results_eq('select key from user_achievements join achievements a on a.id = achievement_id order by key',
+  array['consistency_club', 'first_step', 'getting_started'], 'most days of a week make a week');
+insert into habit_completions (habit_id, scheduled_date)
+  select 'a1000000-0000-0000-0000-000000000000', '2025-01-01'::date + n from generate_series(0, 3) as n;
+select is((select count(*)::int from user_achievements), 4, 'ten small things are a lot');
+select is((select points_balance from user_rewards), 5 + 100 + 100, 'and badges are worth something');
+insert into habits (id, name, category, icon, frequency_type, start_date, color)
+  values ('a4000000-0000-0000-0000-000000000000', 'Gone', 'Fitness', '🏃', 'daily', '2026-01-01', 'peach');
+insert into habit_completions (habit_id, scheduled_date) values ('a4000000-0000-0000-0000-000000000000', '2026-02-01');
+delete from habits where id = 'a4000000-0000-0000-0000-000000000000';
+select is((select points_balance from user_rewards), 215, 'deleting a habit does not undo what was done');
+insert into habits (name, category, icon, frequency_type, start_date)
+  select 'Many ' || n, 'Fitness', '🏃', 'daily', '2026-01-01' from generate_series(1, 12) as n;
+insert into habit_completions (habit_id, scheduled_date) select id, '2026-03-01' from habits where name like 'Many%';
+select is((select points_balance from user_rewards), 315, 'ten a day is the most');
+insert into habit_completions (habit_id, scheduled_date)
+  values ('a1000000-0000-0000-0000-000000000000', current_date + 9);
+select is((select points_balance from user_rewards), 315, 'tomorrow has not happened yet');
+delete from habits where name like 'Many%';
+select throws_ok($$update habits set color = 'red'$$, '23514', null, 'only colours that Pip has');
+select lives_ok($$update profiles set display_name = 'Ada L.', coat = 'mint'$$, 'a name and a coat can be chosen');
 
 insert into habit_categories (user_id, name, icon) values (auth.uid(), 'Garden', '🌱');
 select is((select count(distinct t)::int from (
@@ -131,7 +170,9 @@ select is((select count(distinct t)::int from (
   union all select 'daily_checkins' as t from daily_checkins where user_id = auth.uid()
   union all select 'notification_preferences' as t from notification_preferences where user_id = auth.uid()
   union all select 'pip_interaction_history' as t from pip_interaction_history where user_id = auth.uid()
-  union all select 'user_rewards' as t from user_rewards where user_id = auth.uid()) as mine), 9, 'user A has something in every table of their own');
+  union all select 'user_achievements' as t from user_achievements where user_id = auth.uid()
+  union all select 'reward_events' as t from reward_events where user_id = auth.uid()
+  union all select 'user_rewards' as t from user_rewards where user_id = auth.uid()) as mine), 11, 'user A has something in every table of their own');
 
 -- User B sees and changes nothing of A's
 set local request.jwt.claims = '{"sub": "bbbbbbbb-0000-0000-0000-000000000000", "role": "authenticated"}';
@@ -151,7 +192,7 @@ select throws_ok($$
   values ('a1000000-0000-0000-0000-000000000000', '2026-01-03')
 $$, '23503', null, 'cannot attach a completion to someone else''s habit');
 
-select is(my_habit_data(), '{"habits": [], "completions": [], "starts": [], "start_actions": [], "checkins": []}'::jsonb,
+select is(my_habit_data() - 'profiles', '{"habits": [], "completions": [], "starts": [], "start_actions": [], "checkins": [], "rewards": []}'::jsonb,
   'and gets none of it when syncing');
 
 select is_empty($$
@@ -163,6 +204,8 @@ select is_empty($$
   union all select 'daily_checkins' as t from daily_checkins where user_id is distinct from auth.uid()
   union all select 'notification_preferences' as t from notification_preferences where user_id is distinct from auth.uid()
   union all select 'pip_interaction_history' as t from pip_interaction_history where user_id is distinct from auth.uid()
+  union all select 'user_achievements' as t from user_achievements where user_id is distinct from auth.uid()
+  union all select 'reward_events' as t from reward_events where user_id is distinct from auth.uid()
   union all select 'user_rewards' as t from user_rewards where user_id is distinct from auth.uid()
 $$, 'nothing in any table is visible to someone else');
 select is_empty('update habit_completions set value = 9 returning 1', 'cannot change completions');
@@ -190,6 +233,23 @@ set local role anon;
 set local request.jwt.claims = '{"role": "anon"}';
 select throws_ok('select delete_account()', '42501', null, 'signed-out users cannot delete accounts');
 select throws_ok('select my_habit_data()', '42501', null, 'nor sync');
+
+-- Sharing how the app is used needs no account
+prepare log_usage(text, int) as select log_usage(
+  '11111111-0000-0000-0000-000000000000', '1.0',
+  jsonb_build_array(jsonb_build_object('name', $1, 'day', current_date - $2)));
+select lives_ok($$execute log_usage('habit_completed', 0)$$, 'something known can be shared');
+select throws_ok($$execute log_usage('Read my diary', 0)$$, '23514', null, 'but nothing else');
+execute log_usage('habit_completed', 90);
+select throws_ok('select 1 from private.usage_events', '42501', null, 'nobody can read it back');
+select throws_ok($$select log_usage(gen_random_uuid(), '1.0', (select jsonb_agg(n) from generate_series(1, 201) as n))$$,
+  '22023', null, 'or send heaps at once');
+reset role;
+select is((select count(*)::int from private.usage_events), 1, 'old days are left out');
+set local role anon;
+select forget_usage('11111111-0000-0000-0000-000000000000');
+reset role;
+select is((select count(*)::int from private.usage_events), 0, 'and it can be forgotten');
 set local role authenticated;
 select throws_ok('select delete_account()', '42501', 'not signed in', 'nobody is not somebody');
 
