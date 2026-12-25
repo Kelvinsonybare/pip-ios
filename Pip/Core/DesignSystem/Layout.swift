@@ -3,6 +3,8 @@ import SwiftUI
 /// A heading, room for Pip, and a panel that Pip peeks over. The panel is opaque
 /// so that it hides Pip's lower half. Scrolls only when the text needs it to.
 struct PageLayout<Header: View, Gap: View, Panel: View>: View {
+    /// How small Pip may get before the page scrolls instead.
+    var minGap: CGFloat = 190
     @ViewBuilder let header: Header
     @ViewBuilder let gap: Gap
     @ViewBuilder let panel: Panel
@@ -15,7 +17,7 @@ struct PageLayout<Header: View, Gap: View, Panel: View>: View {
                         .padding(.horizontal, PipSpacing.page)
                         .padding(.top, PipSpacing.small)
                     gap
-                        .frame(minHeight: 190, maxHeight: .infinity)
+                        .frame(minHeight: minGap, maxHeight: .infinity)
                     VStack(spacing: 0) { panel }
                         .padding(.horizontal, PipSpacing.page)
                         .padding(.top, PipSpacing.medium)

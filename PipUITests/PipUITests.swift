@@ -260,7 +260,7 @@ final class PipUITests: XCTestCase {
 
     private func type(_ text: String, into field: String) {
         let field = app.textFields[field]
-        XCTAssert(field.waitForExistence(timeout: patience))
+        XCTAssert(field.waitForExistence(timeout: patience), app.textFields.debugDescription)
         field.tap()
         field.typeText(text)
     }

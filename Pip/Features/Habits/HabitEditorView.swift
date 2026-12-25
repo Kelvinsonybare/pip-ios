@@ -35,7 +35,7 @@ struct HabitEditorView: View {
     private var theme: HabitTheme { HabitTheme(category: draft.category) }
 
     var body: some View {
-        PageLayout {
+        PageLayout(minGap: 130) {
             HStack(alignment: .top) {
                 if draft.original == nil {
                     PageHeading(title: "New habit", detail: "Small is good.")
@@ -149,6 +149,7 @@ struct HabitEditorView: View {
                 .foregroundStyle(PipColor.ink)
                 .submitLabel(.done)
                 .fixedSize()
+                .accessibilityLabel("Unit")
         }
     }
 
@@ -181,6 +182,8 @@ struct HabitEditorView: View {
             .font(PipTypography.body)
             .foregroundStyle(PipColor.ink)
             .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
+            // The title is only used for this while there is no prompt.
+            .accessibilityLabel("First step")
             .submitLabel(.done)
             .frame(minHeight: 46)
         }
