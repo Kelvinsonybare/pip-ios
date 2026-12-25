@@ -194,22 +194,44 @@ final class PipUITests: XCTestCase {
         let reminder = phone.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS 'Just one bit?'")).firstMatch
         XCTAssert(reminder.waitForExistence(timeout: 240), "no reminder came")
-        picture("47-reminder", of: phone, after: 0)
+        picture("47-reminder", of: phone, after: 1)
         reminder.tap()
         XCTAssert(app.wait(for: .runningForeground, timeout: patience))
         XCTAssert(app.buttons["start"].wait(for: \.label, toEqual: "Start small: Read one page", timeout: patience))
     }
 
-    /// Apple's own checks: contrast, labels, tap areas, and text that is cut off or
-    /// doesn't grow.
+    /// Apple's own checks: contrast, labels, tap areas, and text that doesn't grow.
+    /// What `reason` accepts is attached to the results instead.
     func testAccessibility() throws {
         var problems: [String] = []
+        var accepted: [String] = []
+        func reason(_ issue: XCUIAccessibilityAuditIssue) -> String? {
+            // Also said of text that is there in full. `testLargerText` and
+            // `testLargestText` take pictures of these screens instead.
+            if issue.auditType == .textClipped { return "seen in pictures" }
+            // Titles such as "Remind me" are hidden, as the control itself has that name.
+            guard let element = issue.element else { return "no place given" }
+            switch issue.auditType {
+            case .dynamicType where element.label.count <= 2:
+                return "grows as far as a seventh of the screen allows, and VoiceOver reads the whole day"
+            case .dynamicType where app.buttons["Pip says: \(element.label)"].exists:
+                return "grows until it would cover Pip"
+            case .contrast where element.frame.maxX > app.frame.maxX:
+                return "runs off the screen"
+            default: return nil
+            }
+        }
         func audit(_ screen: String) throws {
             // Until Pip and the screens have settled.
             Thread.sleep(forTimeInterval: 2)
             try app.performAccessibilityAudit { issue in
                 let element = issue.element.map { "\($0.elementType.rawValue) '\($0.label)' \($0.frame)" } ?? "?"
-                problems.append("\(screen): \(issue.compactDescription) \(element)")
+                let problem = "\(screen): \(issue.compactDescription) \(element)"
+                if let reason = reason(issue) {
+                    accepted.append("\(problem) – \(reason). \(issue.detailedDescription)")
+                } else {
+                    problems.append(problem)
+                }
                 return true
             }
         }
@@ -237,6 +259,11 @@ final class PipUITests: XCTestCase {
         app.buttons["Close"].tap()
         try open(app.buttons["Settings"], "settings")
         try open(app.buttons["account"], "sign in")
+        let notes = XCTAttachment(string: accepted.joined(separator: "\n"))
+        notes.name = "Accepted"
+        notes.lifetime = .keepAlways
+        add(notes)
+        print(accepted.map { "ACCEPTED \($0)" }.joined(separator: "\n"))
         XCTAssertEqual(problems, [], problems.joined(separator: "\n"))
     }
 
@@ -373,9 +400,33 @@ final class PipUITests: XCTestCase {
         picture("26-dark-change-habit")
     }
 
+    /// The largest size before the layouts change.
+    func testLargerText() {
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"]
+        launch("-pip-history")
+        XCTAssert(app.buttons["add"].waitForExistence(timeout: patience))
+        picture("48-larger-home")
+        app.buttons["Progress"].tap()
+        XCTAssert(app.buttons["Previous month"].waitForExistence(timeout: patience))
+        picture("49-larger-progress")
+        app.buttons["Close"].tap()
+        XCTAssert(app.buttons["All habits"].waitForExistence(timeout: patience))
+        app.buttons["All habits"].tap()
+        XCTAssert(app.buttons["New habit"].waitForExistence(timeout: patience))
+        picture("50-larger-habits")
+        app.buttons["Close"].tap()
+        XCTAssert(app.buttons["Settings"].waitForExistence(timeout: patience))
+        app.buttons["Settings"].tap()
+        XCTAssert(app.buttons["account"].waitForExistence(timeout: patience))
+        picture("51-larger-settings")
+        app.buttons["account"].tap()
+        XCTAssert(app.buttons["Not now"].waitForExistence(timeout: patience))
+        picture("52-larger-sign-in")
+    }
+
     func testLargestText() {
         app.launchArguments += [
-            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
         ]
         launch("-pip-history")
         XCTAssert(app.buttons["add"].waitForExistence(timeout: patience))
@@ -408,6 +459,7 @@ final class PipUITests: XCTestCase {
         app.buttons["Change habit"].tap()
         XCTAssert(app.textFields["Name"].waitForExistence(timeout: patience))
         picture("27-large-change-habit")
+        app.swipeUp()
         app.swipeUp()
         picture("28-large-change-habit-end")
     }

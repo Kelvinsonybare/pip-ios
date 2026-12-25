@@ -7,6 +7,8 @@ struct PipArea: View {
 
     @Environment(\.reduceMotion) private var reduceMotion
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         Button { companion.tickle() } label: {
             Color.clear.contentShape(.rect)
@@ -14,7 +16,7 @@ struct PipArea: View {
         .buttonStyle(.plain)
         .overlay(alignment: .topTrailing) {
             PipBubble(text: companion.line)
-                .frame(maxWidth: 150, alignment: .trailing)
+                .frame(maxWidth: typeSize.isAccessibilitySize ? 190 : 150, alignment: .trailing)
                 .padding(.trailing, PipSpacing.page)
                 .padding(.top, 14)
                 .animation(PipMotion.reaction(reduceMotion: reduceMotion), value: companion.line)

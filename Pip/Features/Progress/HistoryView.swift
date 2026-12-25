@@ -64,13 +64,14 @@ struct HistoryView: View {
     private var numbers: some View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: PipSpacing.small))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: PipSpacing.small))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: PipSpacing.page))
         let name = month.first.date.formatted(.dateTime.month(.wide))
         return layout {
             number(history.doneCount(history.week, of: habit), "done in 7 days")
             number(history.doneCount(month.days, of: habit), "done in \(name)")
             number(history.startCount(month.days, of: habit), "times started")
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func number(_ value: Int, _ caption: LocalizedStringKey) -> some View {
@@ -83,7 +84,6 @@ struct HistoryView: View {
                 .font(PipTypography.caption)
                 .foregroundStyle(PipColor.inkSoft)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 

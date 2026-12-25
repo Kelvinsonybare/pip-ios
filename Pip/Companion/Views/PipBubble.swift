@@ -7,7 +7,7 @@ struct PipBubble: View {
         Text(text)
             .font(PipTypography.bubble)
             // Beyond this it would cover Pip. VoiceOver reads the line as well.
-            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .foregroundStyle(PipColor.ink)
             .multilineTextAlignment(.center)
             .contentTransition(.opacity)

@@ -236,14 +236,14 @@ struct HomeView: View {
                 ForEach(others) { tile($0) }
                 if !model.isLighter { newTile }
             }
-        } else if others.count >= 3 {
+        } else if others.count >= 3 || typeSize > .large {
             ScrollView(.horizontal) {
                 HStack(spacing: 12) {
                     Group {
                         ForEach(others) { tile($0) }
                         if !model.isLighter { newTile }
                     }
-                    .containerRelativeFrame(.horizontal, count: 7, span: 2, spacing: 12)
+                    .containerRelativeFrame(.horizontal, count: 7, span: typeSize > .large ? 3 : 2, spacing: 12)
                 }
             }
             .scrollIndicators(.hidden)
