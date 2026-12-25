@@ -78,11 +78,16 @@ struct HistoryTests {
     }
 
     @Test func comparesOnlyWhenThatIsGoodNews() {
-        #expect(history([]).trend == .fresh)
-        #expect(history([(read, 0, 10)]).trend == .steady, "there was no week before")
-        #expect(history([(read, 0, 10), (read, 8, 10), (read, 9, 10)], after: 13).trend == .more)
-        #expect(history([(read, 0, 10), (read, 1, 10), (read, 9, 10)], after: 13).trend == .steady)
-        #expect(history([(read, 0, 10)], after: 13).trend == .steady)
+        #expect(history([]).trend() == .fresh)
+        #expect(history([(read, 0, 10)]).trend() == .steady, "there was no week before")
+        #expect(history([(read, 0, 10), (read, 8, 10), (read, 9, 10)], after: 13).trend() == .more)
+        #expect(history([(read, 0, 10), (read, 1, 10), (read, 9, 10)], after: 13).trend() == .steady)
+        #expect(history([(read, 0, 10)], after: 13).trend() == .steady)
+
+        let mixed = history([(read, 0, 10), (walk, 0, 1), (walk, 7, 1), (walk, 8, 1), (walk, 9, 1)], after: 13)
+        #expect(mixed.trend() == .more)
+        #expect(mixed.trend(of: walk) == .more)
+        #expect(mixed.trend(of: read) == .steady, "not better for this one")
     }
 }
 

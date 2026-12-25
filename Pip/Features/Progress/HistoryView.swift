@@ -43,12 +43,12 @@ struct HistoryView: View {
                     monthHeading
                     calendar
                 }
-                dayDetail
+                if Month(day) == month { dayDetail } else { invitation }
             }
             .animation(PipMotion.reaction(reduceMotion: reduceMotion), value: habitID)
             .animation(PipMotion.reaction(reduceMotion: reduceMotion), value: month)
         }
-        .onAppear { companion.lookBack(history.trend) }
+        .onChange(of: habitID, initial: true) { companion.lookBack(history.trend(of: habit)) }
     }
 
     private var habits: some View {
@@ -180,17 +180,26 @@ struct HistoryView: View {
             if value > 0 { return habit.goal == .once ? habit.name : "\(habit.name) \(value.formatted())/\(habit.goal.target.formatted())" }
             return history.hasStarted(habit, on: day) ? "\(habit.name) started" : nil
         }
-        return VStack(alignment: .leading, spacing: 2) {
+        return note(title, done.isEmpty ? String(localized: "A quiet day") : done.joined(separator: " · "))
+            .accessibilityIdentifier("day")
+    }
+
+    /// While the chosen day is in another month.
+    private var invitation: some View {
+        note(String(localized: "Look closer"), String(localized: "Tap a day to see what you did."))
+    }
+
+    private func note(_ title: String, _ detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
             Text(title)
                 .font(PipTypography.headline)
                 .foregroundStyle(PipColor.ink)
-            Text(done.isEmpty ? String(localized: "A quiet day") : done.joined(separator: " · "))
+            Text(detail)
                 .font(PipTypography.caption)
                 .foregroundStyle(PipColor.inkSoft)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("day")
     }
 }

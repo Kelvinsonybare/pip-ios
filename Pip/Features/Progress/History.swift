@@ -55,8 +55,9 @@ struct History {
     /// The seven days up to and including today.
     var week: [LocalDay] { (-6...0).map(today.adding(days:)) }
 
-    var trend: Trend {
-        let (now, before) = (doneCount(week), doneCount(week.map { $0.adding(days: -7) }))
+    func trend(of habit: Habit? = nil) -> Trend {
+        let now = doneCount(week, of: habit)
+        let before = doneCount(week.map { $0.adding(days: -7) }, of: habit)
         if now == 0 && before == 0 { return .fresh }
         return before > 0 && now > before ? .more : .steady
     }

@@ -144,6 +144,8 @@ final class PipUITests: XCTestCase {
         app.buttons["Previous month"].tap()
         app.buttons["Read"].tap()
         XCTAssert(app.buttons["Read"].wait(for: \.isSelected, toEqual: true, timeout: patience))
+        let invitation = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Look closer'")).firstMatch
+        XCTAssert(invitation.waitForExistence(timeout: patience), "today is in another month")
         picture("39-progress-read")
         app.buttons["Close"].tap()
         XCTAssert(app.buttons["add"].waitForExistence(timeout: patience))
