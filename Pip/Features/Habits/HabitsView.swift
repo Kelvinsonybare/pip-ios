@@ -32,6 +32,7 @@ struct HabitsView: View {
 
 private struct HabitRowLabel: View {
     let habit: Habit
+    @ScaledMetric(relativeTo: .caption) private var iconSize: CGFloat = 13
 
     var body: some View {
         let theme = habit.theme
@@ -46,9 +47,7 @@ private struct HabitRowLabel: View {
                     Text(habit.name)
                         .font(PipTypography.headline)
                         .foregroundStyle(habit.isActive ? PipColor.ink : PipColor.inkSoft)
-                    Text(habit.icon)
-                        .font(PipTypography.caption)
-                        .accessibilityHidden(true)
+                    icon
                 }
                 Text(detail)
                     .font(PipTypography.caption)
@@ -61,6 +60,19 @@ private struct HabitRowLabel: View {
         .padding(.vertical, 6)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
+    }
+
+    /// Drawn, as it is a picture beside the name rather than something to read.
+    private var icon: some View {
+        Canvas { context, size in
+            context.draw(
+                Text(habit.icon).font(.system(size: iconSize)),
+                at: CGPoint(x: size.width / 2, y: size.height / 2))
+        }
+        .frame(width: iconSize * 1.4, height: iconSize * 1.4)
+        // Emoji reach a little below the line that they stand on.
+        .alignmentGuide(.firstTextBaseline) { $0.height * 0.78 }
+        .accessibilityHidden(true)
     }
 
     private var detail: String {

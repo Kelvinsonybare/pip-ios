@@ -262,6 +262,7 @@ final class PipUITests: XCTestCase {
     func testAccessibility() throws {
         var problems: [String] = []
         var accepted: [String] = []
+        let aims = ["More energy", "Some calm", "Learn things", "Get things done", "Time together", "Know myself"]
         func reason(_ issue: XCUIAccessibilityAuditIssue) -> String? {
             // Titles such as "Remind me" are hidden, as the control itself has that name.
             guard let element = issue.element else { return "no place given" }
@@ -270,6 +271,9 @@ final class PipUITests: XCTestCase {
                 return "grows as far as a seventh of the screen allows, and VoiceOver reads the whole day"
             case .dynamicType where app.buttons["Pip says: \(element.label)"].exists:
                 return "grows until it would cover Pip"
+            case .contrast where aims.contains(element.label) && element.frame.height > 60:
+                return "measured over the whole tile, with the faint line that is only decoration. " +
+                    "ContrastTests has the text itself"
             case .contrast where element.frame.maxX > app.frame.maxX:
                 return "runs off the screen"
             default: return nil
