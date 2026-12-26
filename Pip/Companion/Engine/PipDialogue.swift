@@ -16,6 +16,7 @@ enum PipDialogue {
     static let replay = "Woohoo!"
     static let newCoat = "How do I look?"
     static let timing = "I'll keep the time"
+    static let together = "Look at us go"
 
     // MARK: Hello
 

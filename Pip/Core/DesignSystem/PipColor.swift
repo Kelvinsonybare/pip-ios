@@ -39,7 +39,7 @@ enum PipColor {
 }
 
 /// What a habit looks like: its tint, and the line that draws its progress.
-enum HabitTheme: String, CaseIterable, Sendable {
+enum HabitTheme: String, CaseIterable, Codable, Sendable {
     case water, slate, violet, green, peach
 
     init(category: String) {

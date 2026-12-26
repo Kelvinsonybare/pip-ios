@@ -293,8 +293,8 @@ final class PipUITests: XCTestCase {
             XCTAssert(button.waitForExistence(timeout: patience), "\(button)")
             button.tap()
             // The audit tries other text sizes, and a tap can land while the
-            // screen is still changing back.
-            if !next.waitForExistence(timeout: 5), button.exists { button.tap() }
+            // screen is still changing back. A slow Mac needs a while to show it.
+            if !next.waitForExistence(timeout: 15), button.exists { button.tap() }
             XCTAssert(next.waitForExistence(timeout: patience), "\(next)")
         }
 
@@ -450,7 +450,7 @@ final class PipUITests: XCTestCase {
 
         XCTAssert(app.staticTexts["0 of 1 habits done today"].waitForExistence(timeout: patience))
         app.buttons["add"].tap()
-        picture("57-first-badge", after: 0.6)
+        picture("57-first-badge", after: 0)
         XCTAssert(app.staticTexts["1 of 1 habits done today"].waitForExistence(timeout: patience))
         // Until Pip has gone to rest.
         picture("25-once-done", after: 4)

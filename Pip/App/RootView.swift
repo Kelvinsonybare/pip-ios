@@ -279,6 +279,7 @@ struct RootView: View {
 
     private func openMe() {
         meOrigin = stage == .progress ? .progress : .settings
+        companion.lookAtUs()
         go(.me)
     }
 

@@ -141,6 +141,9 @@ final class PipCompanion {
     /// Keeps the time while somebody is busy.
     func keepTime() { say(PipDialogue.timing) }
 
+    /// At what the two of them did together.
+    func lookAtUs() { say(PipDialogue.together) }
+
     // MARK: Moments
 
     /// Somebody opened the app. Afterwards Pip goes on with what they were saying.

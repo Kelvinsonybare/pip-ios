@@ -120,7 +120,7 @@ struct HabitEditorView: View {
         // The last one makes room for a new one.
         return ChipRow(
             choices: choices.map(Optional.some) + [nil], selection: isNamingCategory ? nil : draft.category,
-            title: { $0 ?? String(localized: "Your own") }, theme: { $0.map(HabitTheme.init(category:)) ?? theme }
+            title: { $0 ?? String(localized: "Your own") }, theme: { _ in theme }
         ) { category in
             isNamingCategory = category == nil
             draft.category = category ?? ""

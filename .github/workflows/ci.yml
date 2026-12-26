@@ -84,6 +84,8 @@ jobs:
         with:
           node-version: 24
       - run: node --test supabase/functions/revoke-apple/apple.test.ts
+      # Supabase's ports are among those that Linux gives to anybody who asks.
+      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - run: supabase start -x studio,realtime,storage-api,imgproxy,edge-runtime,logflare,vector,supavisor,postgres-meta
       - run: supabase test db
       # Auth reads its email template before the server that has it is up, and then

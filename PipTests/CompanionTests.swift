@@ -167,7 +167,7 @@ struct PipCompanionTests {
         var lines = [
             PipDialogue.undone, PipDialogue.met, PipDialogue.dayOff, PipDialogue.offer, PipDialogue.starting,
             PipDialogue.halfway, PipDialogue.begun, PipDialogue.stopped, PipDialogue.welcomeBack, PipDialogue.allDone,
-            PipDialogue.replay, PipDialogue.newCoat, PipDialogue.timing,
+            PipDialogue.replay, PipDialogue.newCoat, PipDialogue.timing, PipDialogue.together,
         ]
         for energy in Energy.allCases { lines.append(PipDialogue.plan(energy)) }
         for trend in [History.Trend.fresh, .steady, .more] { lines.append(PipDialogue.lookBack(trend)) }

@@ -18,6 +18,7 @@ struct HabitExport: Codable, Equatable, Sendable {
         let notes: String?
         let category: String
         let icon: String
+        let color: HabitTheme?
         let goal: Int
         let unit: String?
         let schedule: String
@@ -54,9 +55,9 @@ struct HabitExport: Codable, Equatable, Sendable {
             var unit: String?
             if case .amount(_, let name) = habit.goal { unit = name }
             return Item(
-                name: habit.name, notes: habit.details, category: habit.category, icon: habit.icon, goal: habit.goal.target, unit: unit,
-                schedule: habit.frequency.summary, reminder: habit.reminderTime, firstStep: steps[habit.id],
-                since: habit.startDate, isPaused: !habit.isActive,
+                name: habit.name, notes: habit.details, category: habit.category, icon: habit.icon,
+                color: habit.color, goal: habit.goal.target, unit: unit, schedule: habit.frequency.summary,
+                reminder: habit.reminderTime, firstStep: steps[habit.id], since: habit.startDate, isPaused: !habit.isActive,
                 done: (entries[habit.id] ?? []).sorted { $0.day < $1.day }.map { .init(day: $0.day, amount: $0.value) },
                 started: try repository.starts(habitID: habit.id).sorted { $0.startedAt < $1.startedAt }.map {
                     .init(at: $0.startedAt, seconds: $0.durationSeconds, didFirstStep: $0.completedStartAction)
