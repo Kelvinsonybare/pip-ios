@@ -19,6 +19,8 @@ jobs:
           set -o pipefail
           device=$(xcrun simctl list devices available --json |
             jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          # So that it has settled by the time the app is built.
+          xcrun simctl boot "$device"
           xcodebuild test -onlyUsePackageVersionsFromResolvedFile \
             -project Pip.xcodeproj -scheme Pip \
             -destination "platform=iOS Simulator,id=$device" \

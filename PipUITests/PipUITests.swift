@@ -278,6 +278,14 @@ final class PipUITests: XCTestCase {
         func audit(_ screen: String) throws {
             // Until Pip and the screens have settled.
             Thread.sleep(forTimeInterval: 2)
+            do {
+                try findProblems(on: screen)
+            } catch let error as NSError where error.domain.hasSuffix("accessibilityAudit") && error.code == -56 {
+                // It ran out of time on a slow Mac, so it has not seen everything yet.
+                try findProblems(on: screen)
+            }
+        }
+        func findProblems(on screen: String) throws {
             try app.performAccessibilityAudit { issue in
                 let element = issue.element.map { "\($0.elementType.rawValue) '\($0.label)' \($0.frame)" } ?? "?"
                 let problem = "\(screen): \(issue.compactDescription) \(element)"
@@ -450,7 +458,8 @@ final class PipUITests: XCTestCase {
 
         XCTAssert(app.staticTexts["0 of 1 habits done today"].waitForExistence(timeout: patience))
         app.buttons["add"].tap()
-        picture("57-first-badge", after: 0)
+        picture("57-first-badge", after: 0.4)
+        picture("71-cheer", after: 0.3)
         XCTAssert(app.staticTexts["1 of 1 habits done today"].waitForExistence(timeout: patience))
         // Until Pip has gone to rest.
         picture("25-once-done", after: 4)
