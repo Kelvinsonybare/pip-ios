@@ -278,23 +278,38 @@ final class PipUITests: XCTestCase {
         func audit(_ screen: String) throws {
             // Until Pip and the screens have settled.
             Thread.sleep(forTimeInterval: 2)
-            do {
-                try findProblems(on: screen)
-            } catch let error as NSError where error.domain.hasSuffix("accessibilityAudit") && error.code == -56 {
-                // It ran out of time on a slow Mac, so it has not seen everything yet.
-                try findProblems(on: screen)
+            if try findProblems(on: screen) { return }
+            // A slow Mac can't do all of it in the time that Apple gives, but it can
+            // do one kind at a time.
+            let kinds: [(String, XCUIAccessibilityAuditType)] = [
+                ("contrast", .contrast), ("elements", .elementDetection), ("tap areas", .hitRegion),
+                ("descriptions", .sufficientElementDescription), ("text sizes", .dynamicType),
+                ("cut off text", .textClipped), ("traits", .trait),
+            ]
+            for (name, kind) in kinds {
+                let start = Date()
+                var isDone = false
+                for _ in 1...3 where !isDone { isDone = try findProblems(on: screen, of: kind) }
+                print("AUDIT \(screen), \(name): \(isDone ? "done" : "out of time") after \(Date().timeIntervalSince(start)) s")
+                if !isDone { problems.append("\(screen): not checked for \(name), as it ran out of time") }
             }
         }
-        func findProblems(on screen: String) throws {
-            try app.performAccessibilityAudit { issue in
-                let element = issue.element.map { "\($0.elementType.rawValue) '\($0.label)' \($0.frame)" } ?? "?"
-                let problem = "\(screen): \(issue.compactDescription) \(element)"
-                if let reason = reason(issue) {
-                    accepted.append("\(problem) – \(reason). \(issue.detailedDescription)")
-                } else {
-                    problems.append(problem)
+        /// Whether there was time for all of it.
+        func findProblems(on screen: String, of kind: XCUIAccessibilityAuditType = .all) throws -> Bool {
+            do {
+                try app.performAccessibilityAudit(for: kind) { issue in
+                    let element = issue.element.map { "\($0.elementType.rawValue) '\($0.label)' \($0.frame)" } ?? "?"
+                    let problem = "\(screen): \(issue.compactDescription) \(element)"
+                    if let reason = reason(issue) {
+                        accepted.append("\(problem) – \(reason). \(issue.detailedDescription)")
+                    } else if !problems.contains(problem) {
+                        problems.append(problem)
+                    }
+                    return true
                 }
                 return true
+            } catch let error as NSError where error.domain.hasSuffix("accessibilityAudit") && error.code == -56 {
+                return false
             }
         }
         func tap(_ button: XCUIElement, toSee next: XCUIElement) {
