@@ -16,9 +16,7 @@ struct CheckInView: View {
         } gap: {
             Color.clear.onGeometryChange(for: CGRect.self) { $0.frame(in: .named("root")) } action: { gapChanged($0) }
         } panel: {
-            let columns = Array(
-                repeating: GridItem(.flexible(), spacing: 12), count: typeSize.isAccessibilitySize ? 1 : 2)
-            LazyVGrid(columns: columns, spacing: 12) {
+            TileGrid(columns: typeSize.isAccessibilitySize ? 1 : 2) {
                 ForEach(Energy.allCases, id: \.self) { tile($0) }
             }
             QuietButton(title: "Skip", action: close)

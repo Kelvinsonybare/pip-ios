@@ -91,14 +91,15 @@ struct CapsuleButton: View {
                 .foregroundStyle(foreground)
                 .padding(.horizontal, PipSpacing.medium)
                 .frame(maxWidth: .infinity, minHeight: 58)
-                .background(isProminent ? PipColor.ink : PipColor.track, in: Capsule())
-                .opacity(isEnabled || isWorking ? 1 : 0.35)
+                .background(isProminent && isReady ? PipColor.ink : PipColor.track, in: Capsule())
         }
         .buttonStyle(.pressable)
         .allowsHitTesting(!isWorking)
     }
 
-    private var foreground: Color { isProminent ? PipColor.onInk : PipColor.ink }
+    /// Until then it steps back, but can still be read.
+    private var isReady: Bool { isEnabled || isWorking }
+    private var foreground: Color { !isReady ? PipColor.inkSoft : isProminent ? PipColor.onInk : PipColor.ink }
 }
 
 struct RoundButton: View {
@@ -144,6 +145,46 @@ extension View {
     /// is short of room. Pip makes room, or the page scrolls.
     func wholeText() -> some View {
         fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// Tiles in columns of the same width, and rows as tall as their tallest tile.
+/// Unlike a lazy grid it keeps the tiles further down the page, so that VoiceOver
+/// finds them all.
+struct TileGrid: Layout {
+    let columns: Int
+    var spacing: CGFloat = 12
+    var rowSpacing: CGFloat = 12
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let ideal = subviews.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
+        let width = proposal.width ?? ideal * CGFloat(columns) + spacing * CGFloat(columns - 1)
+        let rows = rowHeights(subviews, tile: tileWidth(in: width))
+        return CGSize(width: width, height: rows.reduce(0, +) + rowSpacing * CGFloat(max(rows.count - 1, 0)))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let tile = tileWidth(in: bounds.width)
+        var y = bounds.minY
+        for (row, height) in rowHeights(subviews, tile: tile).enumerated() {
+            for (column, index) in (row * columns..<min((row + 1) * columns, subviews.count)).enumerated() {
+                subviews[index].place(
+                    at: CGPoint(x: bounds.minX + (tile + spacing) * CGFloat(column), y: y),
+                    proposal: ProposedViewSize(width: tile, height: height))
+            }
+            y += height + rowSpacing
+        }
+    }
+
+    private func tileWidth(in width: CGFloat) -> CGFloat {
+        max((width - spacing * CGFloat(columns - 1)) / CGFloat(columns), 0)
+    }
+
+    private func rowHeights(_ subviews: Subviews, tile: CGFloat) -> [CGFloat] {
+        stride(from: 0, to: subviews.count, by: columns).map { start in
+            subviews[start..<min(start + columns, subviews.count)]
+                .map { $0.sizeThatFits(ProposedViewSize(width: tile, height: nil)).height }.max() ?? 0
+        }
     }
 }
 

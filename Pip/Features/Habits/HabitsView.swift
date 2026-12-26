@@ -42,9 +42,14 @@ private struct HabitRowLabel: View {
                 .padding(.vertical, 15)
                 .background(habit.isActive ? theme.soft : PipColor.track, in: .rect(cornerRadius: 16, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(habit.name) \(Text(habit.icon).font(PipTypography.caption))")
-                    .font(PipTypography.headline)
-                    .foregroundStyle(habit.isActive ? PipColor.ink : PipColor.inkSoft)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(habit.name)
+                        .font(PipTypography.headline)
+                        .foregroundStyle(habit.isActive ? PipColor.ink : PipColor.inkSoft)
+                    Text(habit.icon)
+                        .font(PipTypography.caption)
+                        .accessibilityHidden(true)
+                }
                 Text(detail)
                     .font(PipTypography.caption)
                     .foregroundStyle(PipColor.inkSoft)

@@ -59,13 +59,14 @@ struct MeView: View {
             Text(points.formatted())
                 .font(PipTypography.value)
                 .foregroundStyle(PipColor.ink)
-                .accessibilityLabel("\(points) points")
-                .accessibilityIdentifier("points")
             Text(next)
                 .font(PipTypography.caption)
                 .foregroundStyle(PipColor.inkSoft)
         }
         .wholeText()
+        // "670 points together. …"
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("points")
     }
 
     private var next: String {
@@ -78,9 +79,7 @@ struct MeView: View {
     // MARK: Coats
 
     private var coats: some View {
-        let columns = Array(
-            repeating: GridItem(.flexible(), spacing: 0, alignment: .top), count: typeSize.isAccessibilitySize ? 2 : 4)
-        return LazyVGrid(columns: columns, spacing: PipSpacing.medium) {
+        TileGrid(columns: typeSize.isAccessibilitySize ? 2 : 4, spacing: 0, rowSpacing: PipSpacing.medium) {
             ForEach(Coat.allCases, id: \.self) { swatch($0) }
         }
         .sensoryFeedback(.selection, trigger: profile.coat)
@@ -125,7 +124,7 @@ struct MeView: View {
     // MARK: Name
 
     private var nameField: some View {
-        TextField("Your name", text: $name, prompt: Text("What shall Pip call you?").foregroundStyle(PipColor.inkSoft))
+        TextField("Your name", text: $name, prompt: Text("Your name").foregroundStyle(PipColor.inkSoft))
             .font(PipTypography.button)
             .foregroundStyle(PipColor.ink)
             .multilineTextAlignment(.center)
@@ -137,7 +136,6 @@ struct MeView: View {
             .background(HabitTheme.water.soft, in: Capsule())
             .contentShape(.capsule)
             .onTapGesture { isTyping = true }
-            .accessibilityLabel("Your name")
     }
 
     private func saveName() {
@@ -151,17 +149,18 @@ struct MeView: View {
     // MARK: Badges
 
     private var badgeGrid: some View {
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: typeSize.isAccessibilitySize ? 1 : 2)
-        return LazyVGrid(columns: columns, spacing: 12) {
+        TileGrid(columns: typeSize.isAccessibilitySize ? 1 : 2) {
             ForEach(Badge.allCases, id: \.self) { badge in
                 let isEarned = badges.contains(badge)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(badge.name)
                         .font(PipTypography.headline)
                         .foregroundStyle(PipColor.ink)
+                        .wholeText()
                     Text(badge.meaning)
                         .font(PipTypography.caption)
                         .foregroundStyle(PipColor.inkSoft)
+                        .wholeText()
                     Spacer(minLength: 12)
                     Squiggle(theme: badge.theme, progress: isEarned ? 1 : 0)
                         .frame(height: 20)

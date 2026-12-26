@@ -128,7 +128,7 @@ struct HabitEditorView: View {
     }
 
     private var categoryName: some View {
-        TextField("Category", text: $draft.category, prompt: Text("What is it part of?").foregroundStyle(PipColor.inkSoft))
+        TextField("Category", text: $draft.category, prompt: Text("New category").foregroundStyle(PipColor.inkSoft))
             .font(PipTypography.body)
             .foregroundStyle(PipColor.ink)
             .multilineTextAlignment(.center)

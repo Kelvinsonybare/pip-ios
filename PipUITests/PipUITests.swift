@@ -466,7 +466,9 @@ final class PipUITests: XCTestCase {
         app.buttons["Settings"].tap()
         XCTAssert(app.buttons["me"].waitForExistence(timeout: patience))
         app.buttons["me"].tap()
-        XCTAssert(app.staticTexts["30 points"].waitForExistence(timeout: patience))
+        let points = app.staticTexts["points"]
+        XCTAssert(points.waitForExistence(timeout: patience))
+        XCTAssert(points.label.hasPrefix("30"), points.label)
         XCTAssertFalse(app.buttons["Mint coat, from 150 points"].isEnabled, "not yet")
         picture("58-me-new")
         app.buttons["Close"].tap()

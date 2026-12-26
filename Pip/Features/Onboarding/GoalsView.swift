@@ -15,9 +15,7 @@ struct GoalsView: View {
         } gap: {
             PipArea(companion: companion, gapChanged: gapChanged, tap: companion.introduce)
         } panel: {
-            let columns = Array(
-                repeating: GridItem(.flexible(), spacing: 12), count: typeSize.isAccessibilitySize ? 1 : 2)
-            LazyVGrid(columns: columns, spacing: 12) {
+            TileGrid(columns: typeSize.isAccessibilitySize ? 1 : 2) {
                 ForEach(Aim.allCases, id: \.self) { tile($0) }
             }
             .animation(.easeInOut(duration: 0.35), value: aims)
@@ -53,7 +51,6 @@ struct GoalsView: View {
             .contentShape(.rect(cornerRadius: 26, style: .continuous))
         }
         .buttonStyle(.pressable)
-        .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 }

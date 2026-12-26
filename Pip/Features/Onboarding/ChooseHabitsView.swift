@@ -22,7 +22,7 @@ struct ChooseHabitsView: View {
         } gap: {
             PipArea(companion: companion, gapChanged: gapChanged, tap: companion.introduce)
         } panel: {
-            LazyVGrid(columns: Array(repeating: GridItem(spacing: 12), count: typeSize.isAccessibilitySize ? 1 : 3), spacing: 12) {
+            TileGrid(columns: typeSize.isAccessibilitySize ? 1 : 3) {
                 ForEach(shown) { suggestion in
                     let isChosen = chosen.contains(suggestion)
                     Button {
