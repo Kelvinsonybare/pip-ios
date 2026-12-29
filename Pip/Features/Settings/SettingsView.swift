@@ -20,7 +20,7 @@ struct SettingsView: View {
     var body: some View {
         PageLayout(minGap: 130) {
             HStack(alignment: .top) {
-                PageHeading(title: "Settings", detail: "Whatever suits you.")
+                PageHeading(title: "Settings", detail: "Whatever suits you.", isOneWord: true)
                 RoundButton(symbol: "xmark", label: "Close", action: close)
             }
         } gap: {

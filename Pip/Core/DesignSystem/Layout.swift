@@ -124,12 +124,16 @@ struct RoundButton: View {
 struct PageHeading: View {
     let title: LocalizedStringKey
     let detail: LocalizedStringKey
+    /// One word can't wrap. It gets smaller where it would be broken in two.
+    var isOneWord = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
                 .font(PipTypography.title)
                 .foregroundStyle(PipColor.ink)
+                .lineLimit(isOneWord ? 1 : nil)
+                .minimumScaleFactor(isOneWord ? 0.5 : 1)
                 .accessibilityAddTraits(.isHeader)
             Text(detail)
                 .font(PipTypography.body)

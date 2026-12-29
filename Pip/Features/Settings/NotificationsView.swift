@@ -11,7 +11,7 @@ struct NotificationsView: View {
     var body: some View {
         PageLayout(minGap: 130) {
             HStack(alignment: .top) {
-                PageHeading(title: "Notifications", detail: "Few, and always friendly.")
+                PageHeading(title: "Notifications", detail: "Few, and always friendly.", isOneWord: true)
                 RoundButton(symbol: "chevron.left", label: "Back", action: close)
             }
         } gap: {

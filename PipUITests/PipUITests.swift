@@ -545,9 +545,11 @@ final class PipUITests: XCTestCase {
     /// The largest size before the layouts change.
     func testLargerText() {
         app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"]
+        app.launchArguments.append("-pip-wednesday")
         launch("-pip-history")
         XCTAssert(app.buttons["add"].waitForExistence(timeout: patience))
         picture("48-larger-home")
+        assertOnOneLine("Wednesday", tallest: 70)
         app.buttons["Progress"].tap()
         XCTAssert(app.buttons["Previous month"].waitForExistence(timeout: patience))
         picture("49-larger-progress")
@@ -585,9 +587,11 @@ final class PipUITests: XCTestCase {
         app.launchArguments += [
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
         ]
+        app.launchArguments.append("-pip-wednesday")
         launch("-pip-history")
         XCTAssert(app.buttons["add"].waitForExistence(timeout: patience))
         picture("12-large-text")
+        assertOnOneLine("Wednesday", tallest: 100)
         app.buttons["start"].tap()
         XCTAssert(app.buttons["Start small"].waitForExistence(timeout: patience))
         picture("34-large-offer")
@@ -610,6 +614,12 @@ final class PipUITests: XCTestCase {
         XCTAssert(app.textFields["Your name"].waitForExistence(timeout: patience))
         picture("67-large-me")
         app.buttons["Close"].tap()
+        XCTAssert(app.buttons["account"].waitForExistence(timeout: patience))
+        app.buttons["notifications"].tap()
+        XCTAssert(app.buttons["Back"].waitForExistence(timeout: patience))
+        picture("72-large-notifications")
+        assertOnOneLine("Notifications", tallest: 100)
+        app.buttons["Back"].tap()
         XCTAssert(app.buttons["account"].waitForExistence(timeout: patience))
         app.buttons["account"].tap()
         XCTAssert(app.buttons["Not now"].waitForExistence(timeout: patience))
@@ -642,6 +652,14 @@ final class PipUITests: XCTestCase {
         app.buttons["Let's go"].tap()
         XCTAssert(app.buttons["Looks good"].waitForExistence(timeout: patience))
         picture("70-large-schedule")
+    }
+
+    /// One word, so a second line would mean that it was broken in two.
+    private func assertOnOneLine(_ title: String, tallest: CGFloat) {
+        let title = app.staticTexts[title]
+        XCTAssert(title.waitForExistence(timeout: patience))
+        XCTAssertLessThan(title.frame.height, tallest, "\(title.label) is broken in two")
+        XCTAssertLessThanOrEqual(title.frame.maxX, app.frame.maxX - 23, "\(title.label) runs off the page")
     }
 
     private func openAccount() {

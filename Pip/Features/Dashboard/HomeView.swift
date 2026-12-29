@@ -49,33 +49,76 @@ struct HomeView: View {
         companion.look(at: habit, isDone: model.isDone(habit))
     }
 
+    /// The day is never broken in two: where the words are too big for one row, it
+    /// has a row of its own.
     private var header: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(Date.now, format: .dateTime.weekday(.wide))
-                    .font(PipTypography.title)
-                    .foregroundStyle(PipColor.ink)
-                    .accessibilityAddTraits(.isHeader)
-                if model.habits.isEmpty {
-                    Text(PipDialogue.motto)
-                        .font(PipTypography.body)
-                        .foregroundStyle(PipColor.inkSoft)
-                } else {
-                    today
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 4) {
+                    dayTitle.fixedSize()
+                    // The line below can wrap, so it has no say in which one fits.
+                    belowDay.frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .leading)
                 }
+                count.padding(.leading, PipSpacing.small)
+                settingsButton
             }
-            Spacer()
-            if !model.habits.isEmpty {
-                Text("\(model.doneCount)/\(model.kept.count)")
-                    .font(PipTypography.title)
-                    .foregroundStyle(PipColor.ink)
-                    .contentTransition(.numericText())
-                    .animation(.snappy, value: model.doneCount)
-                    .accessibilityLabel("\(model.doneCount) of \(model.kept.count) habits done today")
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    count
+                    Spacer()
+                    settingsButton
+                }
+                dayTitle
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    // Still what VoiceOver reads first.
+                    .accessibilitySortPriority(1)
+                belowDay
             }
-            RoundButton(symbol: "gearshape.fill", label: "Settings", action: openSettings)
-                .padding(.leading, PipSpacing.small)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .contain)
         }
+    }
+
+    private var dayTitle: some View {
+        Text(shownDay, format: .dateTime.weekday(.wide))
+            .font(PipTypography.title)
+            .foregroundStyle(PipColor.ink)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private var shownDay: Date {
+        #if DEBUG
+        // The longest name there is, for the walkthroughs with larger text.
+        if CommandLine.arguments.contains("-pip-wednesday") { return Date(timeIntervalSince1970: 6.5 * 86_400) }
+        #endif
+        return .now
+    }
+
+    @ViewBuilder private var belowDay: some View {
+        if model.habits.isEmpty {
+            Text(PipDialogue.motto)
+                .font(PipTypography.body)
+                .foregroundStyle(PipColor.inkSoft)
+        } else {
+            today
+        }
+    }
+
+    @ViewBuilder private var count: some View {
+        if !model.habits.isEmpty {
+            Text("\(model.doneCount)/\(model.kept.count)")
+                .font(PipTypography.title)
+                .foregroundStyle(PipColor.ink)
+                .contentTransition(.numericText())
+                .animation(.snappy, value: model.doneCount)
+                .accessibilityLabel("\(model.doneCount) of \(model.kept.count) habits done today")
+        }
+    }
+
+    private var settingsButton: some View {
+        RoundButton(symbol: "gearshape.fill", label: "Settings", action: openSettings)
+            .padding(.leading, PipSpacing.small)
     }
 
     /// Asks how today is, and then says what they made of it.
