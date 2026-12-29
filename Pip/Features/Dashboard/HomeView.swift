@@ -49,42 +49,22 @@ struct HomeView: View {
         companion.look(at: habit, isDone: model.isDone(habit))
     }
 
-    /// The day is never broken in two: where the words are too big for one row, it
-    /// has a row of its own.
     private var header: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 4) {
-                    dayTitle.fixedSize()
-                    // The line below can wrap, so it has no say in which one fits.
-                    belowDay.frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .leading)
-                }
-                count.padding(.leading, PipSpacing.small)
-                settingsButton
+        DayHeading {
+            Text(shownDay, format: .dateTime.weekday(.wide))
+                .font(PipTypography.title)
+                .foregroundStyle(PipColor.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .accessibilityAddTraits(.isHeader)
+            belowDay
+            HStack(alignment: .top, spacing: 0) {
+                if !model.habits.isEmpty { count }
+                Spacer(minLength: PipSpacing.small)
+                RoundButton(symbol: "gearshape.fill", label: "Settings", action: openSettings)
+                    .padding(.leading, PipSpacing.small)
             }
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    count
-                    Spacer()
-                    settingsButton
-                }
-                dayTitle
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    // Still what VoiceOver reads first.
-                    .accessibilitySortPriority(1)
-                belowDay
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .contain)
         }
-    }
-
-    private var dayTitle: some View {
-        Text(shownDay, format: .dateTime.weekday(.wide))
-            .font(PipTypography.title)
-            .foregroundStyle(PipColor.ink)
-            .accessibilityAddTraits(.isHeader)
     }
 
     private var shownDay: Date {
@@ -105,20 +85,13 @@ struct HomeView: View {
         }
     }
 
-    @ViewBuilder private var count: some View {
-        if !model.habits.isEmpty {
-            Text("\(model.doneCount)/\(model.kept.count)")
-                .font(PipTypography.title)
-                .foregroundStyle(PipColor.ink)
-                .contentTransition(.numericText())
-                .animation(.snappy, value: model.doneCount)
-                .accessibilityLabel("\(model.doneCount) of \(model.kept.count) habits done today")
-        }
-    }
-
-    private var settingsButton: some View {
-        RoundButton(symbol: "gearshape.fill", label: "Settings", action: openSettings)
-            .padding(.leading, PipSpacing.small)
+    private var count: some View {
+        Text("\(model.doneCount)/\(model.kept.count)")
+            .font(PipTypography.title)
+            .foregroundStyle(PipColor.ink)
+            .contentTransition(.numericText())
+            .animation(.snappy, value: model.doneCount)
+            .accessibilityLabel("\(model.doneCount) of \(model.kept.count) habits done today")
     }
 
     /// Asks how today is, and then says what they made of it.
@@ -332,6 +305,46 @@ struct HomeView: View {
         }
         .buttonStyle(.pressable)
         .accessibilityLabel("New habit")
+    }
+}
+
+/// The day with a line below it, and the count and the settings beside them. The
+/// day is never broken in two: where the words are too big for that, the count and
+/// the settings go above it. It only moves its views, so that VoiceOver keeps its
+/// place when the text size changes.
+private struct DayHeading: Layout {
+    private let spacing: CGFloat = 4
+    private let gap: CGFloat = 16
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let ideal = subviews[0].sizeThatFits(.unspecified).width + gap + subviews[2].sizeThatFits(.unspecified).width
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? ideal
+        return CGSize(width: width, height: frames(subviews, width: width).map(\.maxY).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (view, frame) in zip(subviews, frames(subviews, width: bounds.width)) {
+            view.place(
+                at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                proposal: ProposedViewSize(frame.size))
+        }
+    }
+
+    private func frames(_ subviews: Subviews, width: CGFloat) -> [CGRect] {
+        let (day, line, side) = (subviews[0], subviews[1], subviews[2])
+        let sideSize = side.sizeThatFits(.unspecified)
+        let isBeside = day.sizeThatFits(.unspecified).width + gap + sideSize.width <= width
+        let textWidth = isBeside ? width - gap - sideSize.width : width
+        let dayHeight = day.sizeThatFits(ProposedViewSize(width: textWidth, height: nil)).height
+        let lineHeight = line.sizeThatFits(ProposedViewSize(width: textWidth, height: nil)).height
+        let top = isBeside ? 0 : sideSize.height + spacing
+        return [
+            CGRect(x: 0, y: top, width: textWidth, height: dayHeight),
+            CGRect(x: 0, y: top + dayHeight + spacing, width: textWidth, height: lineHeight),
+            isBeside
+                ? CGRect(x: width - sideSize.width, y: 0, width: sideSize.width, height: sideSize.height)
+                : CGRect(x: 0, y: 0, width: width, height: sideSize.height),
+        ]
     }
 }
 
